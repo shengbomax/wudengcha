@@ -78,7 +78,15 @@ if (root/'.git').exists():
 print('PASS Puer',version,'·',len(files),'downloads ·',len(compiled),'Swift files · project, documentation and workflows')
 
 readme=read('README.md')
-repo='shengbomax/wudengcha'
+repo='shengbomax/puer'
+api_url='https://api.github.com/repos/'+repo+'/releases/latest'
+release_url='https://github.com/'+repo+'/releases'
+for f in ('Sources/OnlineUpdate.swift','Windows/updater.cjs'):
+    require(read(f).count(api_url)==1 and read(f).count(release_url)==1, f+' canonical update channel')
+for f in workflow_names:
+    jobs=re.findall(r"github[.]repository_id == '([^']+)'",read(f))
+    require(jobs and set(jobs)=={'1519529350'}, f+' repository guard')
+require('https://github.com/'+repo+')' in read('Sources/ResearchProbe.swift'), 'research client repository')
 downloads='https://github.com/'+repo+'/releases/download/'+version+'/'
 manifest_name='Puer-'+version+'-SHA256SUMS.txt'
 require(set(re.findall(re.escape(downloads)+r'([^\s)]+)',readme))=={p['name'] for p in files.values()}|{manifest_name}, 'README release links')

@@ -134,7 +134,7 @@ enum ScholarIndex {
         defer {session.invalidateAndCancel()}
         var request=URLRequest(url:url)
         request.setValue("application/json",forHTTPHeaderField:"Accept")
-        request.setValue(AppRelease.current.webAgent+" (macOS, https://github.com/shengbomax/wudengcha)",forHTTPHeaderField:"User-Agent")
+        request.setValue(AppRelease.current.webAgent+" (macOS, https://github.com/shengbomax/puer)",forHTTPHeaderField:"User-Agent")
         do {
             let (stream,response)=try await session.bytes(for:request)
             guard let http=response as? HTTPURLResponse else{return failed("响应无效")}

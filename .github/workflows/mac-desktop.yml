@@ -1,11 +1,11 @@
-name: 普尔查 0.6.4 · 验证 Mac 通用版（Intel 与 Apple 芯片）
+name: 普尔查 0.6.5 · 验证 Mac 通用版（Intel 与 Apple 芯片）
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   desktop:
-    if: github.repository == 'shengbomax/wudengcha' && github.ref == 'refs/heads/main'
+    if: github.repository_id == '1519529350' && github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
@@ -17,9 +17,9 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
-      IMAGE: Puer-0.6.4-macOS-universal2.dmg
-      VERSION: '0.6.4'
-      SHA256: 0aa773dcc2d8ea3b0b71b10c82d8813f1a9070462b642ad54fa68e3f33d58b08
+      IMAGE: Puer-0.6.5-macOS-universal2.dmg
+      VERSION: '0.6.5'
+      SHA256: cdb7c12ce25b84c9aa9c2aa740ca9655d6865723ca8210a3947da73e83d78f2d
       CPU: ${{ matrix.cpu }}
     steps:
       - name: 从公开发布页下载并核对通用安装包
@@ -40,7 +40,7 @@ jobs:
           trap 'hdiutil detach -quiet "$mount"' EXIT
           app="$mount/普尔查.app"
           codesign --verify --all-architectures --strict --deep "$app"
-          [[ "$(plutil -extract CFBundleVersion raw -o - "$app/Contents/Info.plist")" == 15 ]]
+          [[ "$(plutil -extract CFBundleVersion raw -o - "$app/Contents/Info.plist")" == 16 ]]
           [[ "$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")" == "$VERSION" ]]
           [[ -z "$(find "$app" \( -iname '*admin*' -o -name '*.sql' -o -name '*.sqlite*' -o -name '.env*' \) -print)" ]]
           plist="$app/Contents/Info.plist"

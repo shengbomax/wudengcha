@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 root=Path(__file__).resolve().parent
 os.chdir(root)
 version=json.loads((root/'package.json').read_text())['version']
-assert version=='0.6.4' and platform.system()=='Linux'
+assert version=='0.6.5' and platform.system()=='Linux'
 target={'x86_64':('x64','amd64','x86_64',62),'aarch64':('arm64','arm64','aarch64',183)}
 arch,debarch,rpmarch,machine=target[platform.machine()]
 assert os.environ['PUER_ARCH']==arch

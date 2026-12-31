@@ -3,7 +3,7 @@ $arch = $env:PUER_ARCH
 if ($arch -notin @('x64','ia32','arm64')) { throw 'Unexpected target CPU' }
 $cpu = @{x64='x64';ia32='x86';arm64='arm64'}[$arch]
 $machine = @{x64=0x8664;ia32=0x14c;arm64=0xaa64}[$arch]
-$installer = Get-Item -LiteralPath "dist/Puer-0.6.4-Windows-$cpu.exe"
+$installer = Get-Item -LiteralPath "dist/Puer-0.6.5-Windows-$cpu.exe"
 $target = Join-Path $env:RUNNER_TEMP 'PuerInstall'
 if (Test-Path $target) { throw 'Test installation directory already exists' }
 function Invoke-DesktopCheck([string] $Executable, [string] $Parameters, [int] $Seconds, [string] $ExpectedImage = "") {
@@ -39,7 +39,7 @@ function Invoke-DesktopCheck([string] $Executable, [string] $Parameters, [int] $
   Write-Host "Process exited successfully"
   return $child.Id
 }
-$mode = $env:PUER_FROM_063
+$mode = $env:PUER_FROM_064
 $normal = '/S /currentuser'
 $custom = "/S /currentuser /D=$target"
 $programsBase = Join-Path $env:LOCALAPPDATA 'Programs'
@@ -50,11 +50,11 @@ if ($mode -in @('default','custom','fresh')) {
   if ($mode -eq 'fresh') { $target = $default }
 }
 if ($mode -in @('default','custom')) {
-  $pinned = @{x64='725ee300b6e9d43e2f4968fd7b2b699267bdd672cde01d74ed57e80e49d823eb';arm64='05e82093c2a030ec94427776af73e9019ff2d3619283977dbd938cc6510d93a6';x86='be540e37549e750f92baa1e8a7bfb79f1261b1f42b921aa8b41ef6ed97f6c0c4'}
-  $name = "Puer-0.6.3-Windows-$cpu.exe"
+  $pinned = @{x64='adc772929ea058764f6b9014b268b027c0d2c809ae1d4e5ef66b406f533dd8ca';arm64='627529b4ac6ff1ab2aacd237648410e85f46385a9589a0487e3f0692a714d463';x86='47b5ffcf8f3089e9c51e5a14050060613b29b652f65fb9593f07c5ce0041b19e'}
+  $name = "Puer-0.6.4-Windows-$cpu.exe"
   $old = Join-Path $env:RUNNER_TEMP $name
-  Invoke-WebRequest -Uri "https://github.com/shengbomax/wudengcha/releases/download/0.6.3/$name" -OutFile $old -MaximumRetryCount 3 -RetryIntervalSec 4
-  if ((Get-FileHash -LiteralPath $old -Algorithm SHA256).Hash -ne $pinned[$cpu]) { throw 'Wrong 0.6.3 installer' }
+  Invoke-WebRequest -Uri "https://github.com/shengbomax/puer/releases/download/0.6.4/$name" -OutFile $old -MaximumRetryCount 3 -RetryIntervalSec 4
+  if ((Get-FileHash -LiteralPath $old -Algorithm SHA256).Hash -ne $pinned[$cpu]) { throw 'Wrong 0.6.4 installer' }
   $params = if ($mode -eq 'default') { $normal } else { $custom }
   $null = Invoke-DesktopCheck $old $params 180
   if ($mode -eq 'default') {
@@ -63,7 +63,7 @@ if ($mode -in @('default','custom')) {
     $target = $matchesFound[0].FullName
   }
   $appFile = Get-Item -LiteralPath (Join-Path $target '普尔查.exe')
-  if ($appFile.VersionInfo.ProductVersion -notlike '0.6.3*') { throw 'Expected previous edition' }
+  if ($appFile.VersionInfo.ProductVersion -notlike '0.6.4*') { throw 'Expected previous edition' }
   Write-Host "PASS earlier $cpu installation, $mode directory"
 }
 # Intentionally omit /D on upgrades. The installer must find the existing directory.
@@ -73,7 +73,7 @@ $programs = @(Get-ChildItem -LiteralPath $target -File -Filter '*.exe' | Where-O
 if ($programs.Count -ne 1) { throw 'Expected exactly one installed application' }
 $binary = $programs[0]
 if ($binary.Name -ne '普尔查.exe') { throw 'Expected the new application name' }
-if ($binary.VersionInfo.ProductVersion -notlike '0.6.4*' -or $binary.VersionInfo.ProductName -ne '普尔查') { throw 'Wrong Windows identity or version' }
+if ($binary.VersionInfo.ProductVersion -notlike '0.6.5*' -or $binary.VersionInfo.ProductName -ne '普尔查') { throw 'Wrong Windows identity or version' }
 if ($mode -in @('default','custom','fresh')) {
   if ($target -ne $default -and (Test-Path -LiteralPath (Join-Path $default '普尔查.exe'))) { throw 'Unexpected second installation' }
   $link = Join-Path ([Environment]::GetFolderPath('Programs')) '普尔查.lnk'
@@ -109,7 +109,7 @@ if ($mode -in @('default','fresh','custom')) {
 }
 $marker = Join-Path ([IO.Path]::GetTempPath()) "Puer-verification-$processID.json"
 $proof = Get-Content -LiteralPath $marker -Raw | ConvertFrom-Json
-if ($proof.version -ne '0.6.4' -or $proof.arch -ne $arch -or $proof.platform -ne 'win32') { throw 'Wrong version or platform' }
+if ($proof.version -ne '0.6.5' -or $proof.arch -ne $arch -or $proof.platform -ne 'win32') { throw 'Wrong version or platform' }
 foreach ($name in @('public-markup','first-run','skip','keyword-only','multi-term','preview-intent','save-to-list','simulated-deepseek','report','update-intent','renderer-isolation','packaged-resources','five-default-sources','masked-preview','studio-isolation','project-save','selection-capture','report-anchors','project-reopen',
   'provider-icons','antigravity-login-guide','gemini-api-option','antigravity-recheck','simulated-antigravity','simulated-antigravity-report',
   'two-query-modes','phone-consent','ip-chain','private-report','private-revoke','privacy-local','privacy-mixed-row','privacy-dedup','privacy-file','privacy-revoke','privacy-project-isolation','scholar-offline',
@@ -119,7 +119,7 @@ foreach ($name in @('public-markup','first-run','skip','keyword-only','multi-ter
 }
 $accountPid = Invoke-DesktopCheck $binary.FullName '--verify-cloud-ui' 100
 $accountProof = Get-Content -LiteralPath (Join-Path ([IO.Path]::GetTempPath()) "Puer-account-$accountPid.json") -Raw | ConvertFrom-Json
-if ($accountProof.version -ne '0.6.4' -or $accountProof.arch -ne $arch -or $accountProof.platform -ne 'win32') { throw 'Account page version mismatch' }
+if ($accountProof.version -ne '0.6.5' -or $accountProof.arch -ne $arch -or $accountProof.platform -ne 'win32') { throw 'Account page version mismatch' }
 foreach ($name in @('cloud-start','isolated-account','no-local-code','register','bilingual-account','guest-capabilities','guest-ipc','bilingual-home','no-guest-project','dpapi-roundtrip')) {
   if ($name -notin $accountProof.checks) { throw "Missing test $name" }
   Write-Output "PASS installed $name"

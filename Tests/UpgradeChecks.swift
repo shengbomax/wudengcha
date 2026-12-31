@@ -19,8 +19,9 @@ func checkUpgradePaths() async {
     }
     print("OK DeepSeek desktop route, isolated capability probe contract and simulated verification")
     let digest="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    precondition(PublishedUpdate.api.absoluteString=="https://api.github.com/repos/shengbomax/puer/releases/latest")
     let name="Puer-0.10-macOS-universal2.dmg"
-    let url="https://github.com/shengbomax/wudengcha/releases/download/0.10/"+name
+    let url="https://github.com/shengbomax/puer/releases/download/0.10/"+name
     func sample(tag:String="0.10",address:String=url,hash:String=digest,size:Int=3,
                 draft:Bool=false,preview:Bool=false,count:Int=1)->PublishedUpdate? {
         let asset:[String:Any]=["name":name,"browser_download_url":address,"state":"uploaded","digest":"sha256:"+hash,"size":size]
@@ -29,7 +30,7 @@ func checkUpgradePaths() async {
     }
     let v05Name="Wudengcha-0.5-macOS-arm64.dmg"
     let v05:[String:Any]=["tag_name":"0.5","draft":false,"prerelease":false,"assets":[
-        ["name":v05Name,"browser_download_url":"https://github.com/shengbomax/wudengcha/releases/download/0.5/"+v05Name,
+        ["name":v05Name,"browser_download_url":"https://github.com/shengbomax/puer/releases/download/0.5/"+v05Name,
          "state":"uploaded","digest":"sha256:"+digest,"size":3] as [String:Any]]]
     let offer=try! PublishedUpdate.parse(JSONSerialization.data(withJSONObject:v05))
     for older in ["0.3","0.4","0.4.1"]{precondition(offer.isNewer(than:.init(version:older,build:5)))}
@@ -43,7 +44,7 @@ func checkUpgradePaths() async {
         precondition(!LocalUpgrade.validExecutable(invalid))
     }
     precondition(!LocalUpgrade.validExecutable(["CFBundleExecutable":"普尔查"]))
-    for (version,ending) in [("0.6.2","universal"),("0.6.3","universal"),("0.6.4","universal2"),("0.7.0","universal2")] {
+    for (version,ending) in [("0.6.2","universal"),("0.6.3","universal"),("0.6.4","universal2"),("0.6.5","universal2"),("0.7.0","universal2")] {
         let candidates=["universal","universal2"].map { variant -> [String:Any] in
             let file="Puer-\(version)-macOS-\(variant).dmg"
             return ["name":file,"browser_download_url":PublishedUpdate.page.absoluteString+"/download/"+version+"/"+file,
@@ -61,7 +62,7 @@ func checkUpgradePaths() async {
     precondition(sample(tag:"0.10-rc1")==nil && sample(tag:"0.10\n")==nil && sample(tag:"0.2")==nil)
     precondition(sample(hash:"")==nil && sample(size:-1)==nil && sample(size:Int.max)==nil)
     precondition(sample(preview:true)==nil && sample(draft:true)==nil && sample(count:0)==nil && sample(count:2)==nil)
-    for address in [url+"?x",url+"/..",url.replacingOccurrences(of:"github.com",with:"github.com.example.org"),
+    for address in [url.replacingOccurrences(of:"/puer/",with:"/puer-other/"),url+"?x",url+"/..",url.replacingOccurrences(of:"github.com",with:"github.com.example.org"),
                     url.replacingOccurrences(of:"shengbomax",with:"other"),url.replacingOccurrences(of:name,with:"Puer-0.10-Windows-x64.exe"),
                     url.replacingOccurrences(of:"universal2",with:"universal")] {
         precondition(address != url && sample(address:address)==nil)

@@ -4,8 +4,8 @@ import CryptoKit
 // The repository and file names form part of the release contract. The feed cannot supply
 // an arbitrary download site, filename, shell argument, or script.
 struct PublishedUpdate:Equatable {
-    static let api=URL(string:"https://api.github.com/repos/shengbomax/wudengcha/releases/latest")!
-    static let page=URL(string:"https://github.com/shengbomax/wudengcha/releases")!
+    static let api=URL(string:"https://api.github.com/repos/shengbomax/puer/releases/latest")!
+    static let page=URL(string:"https://github.com/shengbomax/puer/releases")!
     let version:String
     let address:URL
     let size:Int

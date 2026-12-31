@@ -1,4 +1,4 @@
-name: 普尔查 0.6.4 · 源码、版本与 Windows 各架构
+name: 普尔查 0.6.5 · 源码、版本与 Windows 各架构
 on:
   workflow_dispatch:
     inputs:
@@ -13,7 +13,7 @@ permissions:
 jobs:
   source:
     runs-on: ubuntu-24.04
-    if: github.repository == 'shengbomax/wudengcha' && github.ref == 'refs/heads/main'
+    if: github.repository_id == '1519529350' && github.ref == 'refs/heads/main'
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -58,7 +58,7 @@ jobs:
         working-directory: Windows
         shell: pwsh
         env:
-          PUER_FROM_063: custom
+          PUER_FROM_064: custom
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           npm ci --ignore-scripts --no-audit --no-fund

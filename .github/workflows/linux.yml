@@ -1,11 +1,11 @@
-name: 普尔查 0.6.4 · Linux x64 和 ARM64 安装与启动
+name: 普尔查 0.6.5 · Linux x64 和 ARM64 安装与启动
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   linux:
-    if: github.repository == 'shengbomax/wudengcha' && github.ref == 'refs/heads/main'
+    if: github.repository_id == '1519529350' && github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:

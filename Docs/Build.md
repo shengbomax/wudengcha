@@ -1,8 +1,16 @@
-# 从源码构建普尔查 0.6.4
+# 从源码构建普尔查 0.6.5
 
 [返回下载入口](../README.md) · [验证范围](Validation.md) · [安装包清单](desktop.json)
 
 本仓库提供桌面用户端源码。第三方组件按各自许可使用，见[来源说明](Credits.md)。正式账号服务的部署配置不随源码分发。默认开发构建使用本地测试参数，禁止向示例账号地址发起请求。进入访客模式即可检索公开信息，检索和原文预览需要联网。请勿用真实邮箱和密码测试。
+
+## 已有本地仓库
+
+原来的下载入口继续服务旧版更新器。已有的 Git 工作副本请先确认远端所指的仓库，再将主仓远端改到新地址。以下命令适用于使用 HTTPS 且远端名为 origin 的工作副本。
+
+    git remote get-url origin
+    git remote set-url origin https://github.com/shengbomax/puer.git
+    git fetch origin --tags
 
 ## Mac
 
@@ -39,18 +47,18 @@ node build-desktop.cjs x64
 
 ## 核对下载
 
-从[官网](https://shengbomax.top/puer/)或[发布页](https://github.com/shengbomax/wudengcha/releases)取得安装包和同版校验文件。在下载目录运行适用于系统的命令。将输出的 64 位摘要逐字与同名文件的校验值核对，不一致时停止安装。
+从[官网](https://shengbomax.top/puer/)或[发布页](https://github.com/shengbomax/puer/releases)取得安装包和同版校验文件。在下载目录运行适用于系统的命令。将输出的 64 位摘要逐字与同名文件的校验值核对，不一致时停止安装。
 
 ```sh
-shasum -a 256 Puer-0.6.4-macOS-universal2.dmg
+shasum -a 256 Puer-0.6.5-macOS-universal2.dmg
 ```
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\Puer-0.6.4-Windows-x64.exe
+Get-FileHash -Algorithm SHA256 -LiteralPath .\Puer-0.6.5-Windows-x64.exe
 ```
 
 ```sh
-sha256sum Puer-0.6.4-Linux-x64.deb
+sha256sum Puer-0.6.5-Linux-x64.deb
 ```
 
 ARM64、x86、RPM 或便携版请改用实际文件名。Mac 使用本机临时签名，未经 Apple 公证。Windows 安装包未做代码签名。不要关闭系统防护。哈希可以检查文件是否与清单一致。
@@ -63,7 +71,7 @@ ARM64、x86、RPM 或便携版请改用实际文件名。Mac 使用本机临时�
 
 ## 名称检查
 
-运行 `python3 Tools/CheckBrand.py` 可独立核对 Mac 主程序、Xcode 构建配置、Windows 与 Linux 的包名、语言文件、AI 验证短句和说明。仓库地址、旧版应用标识、已保存项目的格式与旧数据目录用于兼容。新装和升级还需要检查打包后的名称及快捷方式。
+运行 `python3 Tools/CheckBrand.py` 可独立核对 Mac 主程序、Xcode 构建配置、Windows 与 Linux 的包名、语言文件、AI 验证短句和说明。更新清单和安装包都使用 `shengbomax/puer`。旧版应用标识、项目格式与数据目录保持兼容。新装和升级还需要检查打包后的名称及快捷方式。
 
 ## 发布一致性
 
@@ -74,3 +82,7 @@ ARM64、x86、RPM 或便携版请改用实际文件名。Mac 使用本机临时�
 - 两个官网入口更新后运行 `python3 Tools/VerifyDesktop.py --website`，比对官网页面、教程、脚本版本、下载链接和分段清单。此检查只读取网页和元数据。
 - 在完整的主分支检出中运行 `python3 Tools/VerifyDesktop.py --audit`，或手动运行 [核对 GitHub 与两个官网的版本](../.github/workflows/win-repack-check.yml)。它会检查两个网站和三份安装指南 PDF，核对 GitHub 当前启用的工作流名称，并比对主分支与最新发布标签的客户端代码和安装包清单。检查不改动发行版。
 - 在 GitHub Actions 中选择 [下载入口验证](../.github/workflows/windows.yml) 的 `website` 模式。云端浏览器会从公开页面下载真实文件，核对全部安装包，并在独立的 Windows 桌面安装 x64 版。其他 Windows 架构和 Linux 版可分别运行 [Windows 各架构](../.github/workflows/distribute.yml) 的 `release` 模式和 [Linux 桌面验证](../.github/workflows/linux.yml)。[Mac 验证](../.github/workflows/mac-desktop.yml) 在两种处理器上分别运行。
+
+## 旧版更新入口
+
+旧客户端只接受原仓库名下的下载地址，无法依靠仓库跳转升级。维护兼容入口时，保留早期发行版和旧文件名。向两个仓库发布同一版本的同一批附件，分别从各自的 `releases/latest` 核对文件名、大小与 SHA-256。检查旧版可以发现更新，安装后相同版本不会再提示升级。请保留兼容入口的名称。

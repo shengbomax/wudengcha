@@ -4,8 +4,8 @@ const {promises:fs}=require('node:fs')
 const path=require('node:path')
 const {request,json}=require('./network.cjs')
 const {packageName,currentTarget}=require('./platform.cjs')
-const api='https://api.github.com/repos/shengbomax/wudengcha/releases/latest'
-const releases='https://github.com/shengbomax/wudengcha/releases'
+const api='https://api.github.com/repos/shengbomax/puer/releases/latest'
+const releases='https://github.com/shengbomax/puer/releases'
 const versionPattern=/^(0|[1-9]\d{0,5})(\.(0|[1-9]\d{0,5})){1,2}$/
 function newer(a,b) {
   if(!versionPattern.test(a)||!versionPattern.test(b))throw Error('版本号异常。')
@@ -51,7 +51,7 @@ async function download(info,tempRoot,signal,onProgress,get=fetch,target=current
     const cancel=AbortSignal.any([signal,timeout])
     for(let i=0;i<=3;i++) {
       reply=await get(url,{redirect:'manual',credentials:'omit',cache:'no-store',signal:cancel,
-        headers:{Accept:'application/octet-stream','User-Agent':'Puer-Desktop/0.6.4'}})
+        headers:{Accept:'application/octet-stream','User-Agent':'Puer-Desktop/0.6.5'}})
       if(reply.status===200)break
       await reply.body?.cancel()
       if(![301,302,303,307,308].includes(reply.status)||!reply.headers.has('location'))throw Error()

@@ -11,7 +11,7 @@ def normalize(body):
     return re.sub(r'\\u([0-9a-fA-F]{4})',lambda m:chr(int(m[1],16)),v).replace('\u200b','').replace('\ufeff','')
 def legacy_ok(path,line):
     # Only erase the technical literals in their specific contexts, never a whole line.
-    value=re.sub(r'(?<![A-Za-z0-9_-])shengbomax/wudengcha(?![A-Za-z0-9_-])','',line)
+    value=line
     if path in {'Info.plist','普尔查.xcodeproj/project.pbxproj','build.sh','Sources/AccountPreview.swift','Sources/Language.swift','Sources/ResearchController.swift','Sources/Support.swift','Tests/PuerChecks.swift','Tests/Integration/Live.swift','Tests/Integration/Welcome.swift','Tests/Integration/check_services.py'}:
         value=value.replace('app.wudengcha.mac','')
     if path=='Windows/package.json':
@@ -26,6 +26,9 @@ def legacy_ok(path,line):
         value=value.replace('appendingPathComponent("雾灯查",isDirectory:true)','')
     if path=='Windows/main.cjs':
         value=value.replace("path.join(app.getPath('appData'),'雾灯查')",'')
+    if path=='.github/workflows/win-repack-check.yml':
+        for suffix in ('macOS-arm64.dmg','Windows-x64.exe'):
+            value=value.replace("'Wudengcha-'+tag+'-"+suffix+"'","")
     if path=='Sources/OnlineUpdate.swift':
         value=value.replace('volume.appendingPathComponent("雾灯查.app")','').replace('"Wudengcha-\\(tag)-macOS-arm64.dmg"','')
     if path=='Sources/Support.swift':

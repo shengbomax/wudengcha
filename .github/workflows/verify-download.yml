@@ -1,4 +1,4 @@
-name: 普尔查 0.6.4 · 官网下载与安装复测
+name: 普尔查 0.6.5 · 官网下载与安装复测
 on:
   workflow_call:
     inputs:
@@ -32,7 +32,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    if: github.repository == 'shengbomax/wudengcha' && github.ref == 'refs/heads/main'
+    if: github.repository_id == '1519529350' && github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -56,11 +56,11 @@ jobs:
         run: |
           set -eu
           [[ "$INPUT_SOURCE" == release || "$INPUT_SOURCE" == website ]]
-          [[ "$EXPECTED_WINDOWS" == "adc772929ea058764f6b9014b268b027c0d2c809ae1d4e5ef66b406f533dd8ca" ]]
-          [[ "$EXPECTED_MAC" == "0aa773dcc2d8ea3b0b71b10c82d8813f1a9070462b642ad54fa68e3f33d58b08" ]]
+          [[ "$EXPECTED_WINDOWS" == "45a8041463a4526002a15e503684886b4557f6d41262aa116006acbdeb97bb98" ]]
+          [[ "$EXPECTED_MAC" == "cdb7c12ce25b84c9aa9c2aa740ca9655d6865723ca8210a3947da73e83d78f2d" ]]
   verify:
     needs: check
-    if: github.repository == 'shengbomax/wudengcha' && github.ref == 'refs/heads/main'
+    if: github.repository_id == '1519529350' && github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
@@ -98,20 +98,20 @@ jobs:
         env:
           EXPECTED: ${{ inputs.windows_sha256 }}
         run: |
-          $file = Get-Item 'dist/Puer-0.6.4-Windows-x64.exe'
+          $file = Get-Item 'dist/Puer-0.6.5-Windows-x64.exe'
           if ((Get-FileHash $file.FullName -Algorithm SHA256).Hash -ne $env:EXPECTED) { throw 'Bad transfer input' }
           $marked = Get-Item -LiteralPath $file.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue
           Write-Output "Verified browser file for handoff. Internet zone metadata present: $([bool]$marked)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: verified-installer-${{ matrix.browser }}
-          path: Windows/dist/Puer-0.6.4-Windows-x64.exe
+          path: Windows/dist/Puer-0.6.5-Windows-x64.exe
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
   other-installers:
     needs: check
-    if: inputs.source == 'website' && github.repository == 'shengbomax/wudengcha' && github.ref == 'refs/heads/main'
+    if: inputs.source == 'website' && github.repository_id == '1519529350' && github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
@@ -144,7 +144,7 @@ jobs:
         run: node tests/download.cjs
   direct:
     needs: check
-    if: inputs.source == 'website' && github.repository == 'shengbomax/wudengcha' && github.ref == 'refs/heads/main'
+    if: inputs.source == 'website' && github.repository_id == '1519529350' && github.ref == 'refs/heads/main'
     runs-on: windows-2025
     timeout-minutes: 35
     defaults:
@@ -167,7 +167,7 @@ jobs:
         run: node tests/download.cjs
   install:
     needs: verify
-    if: github.repository == 'shengbomax/wudengcha' && github.ref == 'refs/heads/main'
+    if: github.repository_id == '1519529350' && github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
       matrix:
@@ -190,7 +190,7 @@ jobs:
         env:
           EXPECTED: ${{ inputs.windows_sha256 }}
         run: |
-          $file = Get-Item 'dist/Puer-0.6.4-Windows-x64.exe'
+          $file = Get-Item 'dist/Puer-0.6.5-Windows-x64.exe'
           $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
           if ($hash -ne $env:EXPECTED) { throw 'Unexpected installation input' }
           Write-Output "PASS SHA256 after handoff $hash"

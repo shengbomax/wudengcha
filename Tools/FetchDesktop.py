@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parents[1]
 meta = json.loads((root/'Docs/desktop.json').read_text())
 version = meta['version']
 assets = meta['packages']
-base = 'https://github.com/shengbomax/wudengcha/releases/download/'+version+'/'
+base = 'https://github.com/shengbomax/puer/releases/download/'+version+'/'
 class CheckedRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         url = urlparse(newurl)

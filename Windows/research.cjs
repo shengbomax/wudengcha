@@ -52,7 +52,7 @@ async function probe(item,signal,send=fetch){
   const {endpoint,type,etag,modified}=item
   if(!core.isSafeLink(endpoint)||endpoint!==core.cleanLink(endpoint)||
     type==='github'&&!/^https:\/\/api\.github\.com\/repos\/[a-z0-9-]+\/[a-z0-9_.-]+\/releases\?per_page=100$/i.test(endpoint))return {status:'unsafe'}
-  const headers={'User-Agent':'Puer-'+(process.platform==='linux'?'Linux':'Windows')+'/0.6.4',Accept:type==='github'?'application/vnd.github+json':'text/html'}
+  const headers={'User-Agent':'Puer-'+(process.platform==='linux'?'Linux':'Windows')+'/0.6.5',Accept:type==='github'?'application/vnd.github+json':'text/html'}
   if(etag)headers['If-None-Match']=etag
   if(modified)headers['If-Modified-Since']=modified
   try{

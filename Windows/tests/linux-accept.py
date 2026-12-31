@@ -21,7 +21,7 @@ def verify(exe,form,flag,marker,expected):
   code=p.wait(timeout=115)
   assert code==0,(form,flag,code)
   proof=json.loads((temp/f'{marker}-{p.pid}.json').read_text())
-  assert proof['arch']==arch and proof['platform']=='linux' and proof['format']==form and proof['version']=='0.6.4'
+  assert proof['arch']==arch and proof['platform']=='linux' and proof['format']==form and proof['version']=='0.6.5'
   assert expected.issubset(proof['checks']),expected.difference(proof['checks'])
   print('PASS Linux',arch,form,flag,len(proof['checks']),flush=True)
 def check(exe,form):
@@ -31,9 +31,9 @@ check('/opt/puer/puer','deb')
 assert sp.run(['unshare','-Ur','true']).returncode==0,'This runner lacks unprivileged namespaces'
 with tempfile.TemporaryDirectory(dir=temp) as scratch:
  folder=Path(scratch)
- sp.run(['tar','-xJf',root/f'dist/Puer-0.6.4-Linux-{arch}.tar.xz','-C',folder],check=True)
+ sp.run(['tar','-xJf',root/f'dist/Puer-0.6.5-Linux-{arch}.tar.xz','-C',folder],check=True)
  check(folder/'puer/puer','tar.xz')
- with sp.Popen(['rpm2cpio',root/f'dist/Puer-0.6.4-Linux-{arch}.rpm'],stdout=sp.PIPE) as proc:
+ with sp.Popen(['rpm2cpio',root/f'dist/Puer-0.6.5-Linux-{arch}.rpm'],stdout=sp.PIPE) as proc:
   sp.run(['cpio','-idm','--quiet','--no-absolute-filenames'],cwd=folder,stdin=proc.stdout,check=True)
   assert proc.wait()==0
  desktop_check(folder/'usr/share/applications/top.shengbomax.puer.desktop')

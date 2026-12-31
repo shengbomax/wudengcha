@@ -1,4 +1,4 @@
-name: 普尔查 0.6.4 · Mac、Windows 与 Linux 下载入口
+name: 普尔查 0.6.5 · Mac、Windows 与 Linux 下载入口
 on:
   workflow_dispatch:
     inputs:
@@ -15,9 +15,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   validate:
-    if: github.repository == 'shengbomax/wudengcha' && github.ref == 'refs/heads/main'
+    if: github.repository_id == '1519529350' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/verify-download.yml
     with:
       source: ${{ inputs.source }}
-      windows_sha256: 'adc772929ea058764f6b9014b268b027c0d2c809ae1d4e5ef66b406f533dd8ca'
-      mac_sha256: '0aa773dcc2d8ea3b0b71b10c82d8813f1a9070462b642ad54fa68e3f33d58b08'
+      windows_sha256: '45a8041463a4526002a15e503684886b4557f6d41262aa116006acbdeb97bb98'
+      mac_sha256: 'cdb7c12ce25b84c9aa9c2aa740ca9655d6865723ca8210a3947da73e83d78f2d'
