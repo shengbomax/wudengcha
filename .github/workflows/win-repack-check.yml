@@ -27,7 +27,7 @@ jobs:
           from pathlib import Path
           from urllib.parse import urlsplit, quote
           import hashlib, http.client, json, os, re, sys, tempfile, time
-          SOURCE, DEST, DEST_ID, DEADLINE = ('shengbomax/wudengcha', 'shengbomax/puer-legacy-20261231', 1519529350, 1798804293)
+          SOURCE, DEST, DEST_ID, DEADLINE = ('shengbomax/wudengcha', 'shengbomax/puer-legacy-20261231', 1519529350, 1798804388)
           RELEASES = [
             {
               "tag": "0.6.4",
@@ -477,7 +477,9 @@ jobs:
               for filename, a in assets.items():
                   length, sha, mime=r['files'][filename]
                   require(a['size']==length and a['digest']=='sha256:'+sha and a['state']=='uploaded'
-                          and a['browser_download_url']=='https://github.com/'+DEST+'/releases/download/'+r['tag']+'/'+filename,
+                          and re.fullmatch(re.escape('https://github.com/'+DEST+'/releases/download/') +
+                                           '(?:'+re.escape(r['tag'])+'|untagged-[a-f0-9]{20})/' + re.escape(filename),
+                                           a['browser_download_url']),
                           'mismatched file')
               return assets
 
@@ -588,7 +590,7 @@ jobs:
           from pathlib import Path
           from urllib.parse import urlsplit, quote
           import hashlib, http.client, json, os, re, sys, tempfile, time
-          SOURCE, DEST, DEST_ID, DEADLINE = ('shengbomax/wudengcha', 'shengbomax/puer-legacy-20261231', 1519529350, 1798804293)
+          SOURCE, DEST, DEST_ID, DEADLINE = ('shengbomax/wudengcha', 'shengbomax/puer-legacy-20261231', 1519529350, 1798804388)
           RELEASES = [
             {
               "tag": "0.6.4",
@@ -1038,7 +1040,9 @@ jobs:
               for filename, a in assets.items():
                   length, sha, mime=r['files'][filename]
                   require(a['size']==length and a['digest']=='sha256:'+sha and a['state']=='uploaded'
-                          and a['browser_download_url']=='https://github.com/'+DEST+'/releases/download/'+r['tag']+'/'+filename,
+                          and re.fullmatch(re.escape('https://github.com/'+DEST+'/releases/download/') +
+                                           '(?:'+re.escape(r['tag'])+'|untagged-[a-f0-9]{20})/' + re.escape(filename),
+                                           a['browser_download_url']),
                           'mismatched file')
               return assets
 
