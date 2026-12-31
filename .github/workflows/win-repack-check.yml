@@ -9,18 +9,31 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: 比对匿名稳定版、附件、下载地址和校验值
+      - name: 比对稳定版、附件、下载地址和校验值
+        env:
+          READ_RELEASES: ${{ github.token }}
         run: |
           python3 -I - <<'PY'
           import json, os, re
           from urllib.request import Request, HTTPRedirectHandler, build_opener
+          from urllib.error import HTTPError
           class Direct(HTTPRedirectHandler):
               def redirect_request(self, *args):
                   raise ValueError('The installed updater does not follow API redirects')
           def release(repo):
               endpoint = 'https://api.github.com/repos/' + repo + '/releases/latest'
               request = Request(endpoint,headers={'User-Agent':'Puer-Update-Check','Accept':'application/vnd.github+json'})
-              with build_opener(Direct).open(request,timeout=25) as response:
+              opener = build_opener(Direct)
+              try:
+                  result = opener.open(request,timeout=25)
+              except HTTPError as error:
+                  if error.code not in (403,429) or not (error.headers.get('X-RateLimit-Remaining')=='0' or error.headers.get('Retry-After')):
+                      raise
+                  error.close()
+                  print('Hosted anonymous API quota reached. Comparing with the read-only workflow token:', repo)
+                  request.add_unredirected_header('Authorization','Bearer '+os.environ['READ_RELEASES'])
+                  result = opener.open(request,timeout=25)
+              with result as response:
                   raw = response.read(512001)
                   assert response.status == 200 and len(raw) <= 512000
                   data = json.loads(raw)
