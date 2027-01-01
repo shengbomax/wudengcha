@@ -29,7 +29,7 @@ def runcheck(exe,form,flag,marker,expected,temp):
   record,=temp.glob(f'PuerAccountQA-*/{marker}-{p.pid}.json')
   require(record.resolve()==record and record.is_file() and record.stat().st_size<65536,'Invalid UI proof')
   proof=json.loads(record.read_text())
-  require(proof['arch']==arch and proof['platform']=='linux' and proof['format']==form and proof['version']=='0.6.5','Linux verification failed')
+  require(proof['arch']==arch and proof['platform']=='linux' and proof['format']==form and proof['version']=='0.6.6','Linux verification failed')
   require(expected.issubset(proof['checks']),expected.difference(proof['checks']))
   print('PASS Linux',arch,form,flag,len(proof['checks']),flush=True)
 def check(exe,form):
@@ -42,9 +42,9 @@ check('/opt/puer/puer','deb')
 require(sp.run(['/usr/bin/unshare','-Ur','/usr/bin/true']).returncode==0,'This runner lacks unprivileged namespaces')
 with tempfile.TemporaryDirectory(prefix='puer-archives-',dir='/tmp') as scratch:
  folder=Path(scratch)
- sp.run(['/bin/tar','-xJf',root/f'dist/Puer-0.6.5-Linux-{arch}.tar.xz','-C',folder],check=True)
+ sp.run(['/bin/tar','-xJf',root/f'dist/Puer-0.6.6-Linux-{arch}.tar.xz','-C',folder],check=True)
  check(folder/'puer/puer','tar.xz')
- with sp.Popen(['/usr/bin/rpm2cpio',root/f'dist/Puer-0.6.5-Linux-{arch}.rpm'],stdout=sp.PIPE) as proc:
+ with sp.Popen(['/usr/bin/rpm2cpio',root/f'dist/Puer-0.6.6-Linux-{arch}.rpm'],stdout=sp.PIPE) as proc:
   sp.run(['/usr/bin/cpio','-idm','--quiet','--no-absolute-filenames'],cwd=folder,stdin=proc.stdout,check=True)
   require(proc.wait()==0,'Linux verification failed')
  desktop_check(folder/'usr/share/applications/top.shengbomax.puer.desktop')

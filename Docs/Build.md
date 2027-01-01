@@ -1,4 +1,4 @@
-# 从源码构建普尔查 0.6.5
+# 从源码构建普尔查 0.6.6
 
 [返回下载入口](../README.md) · [验证范围](Validation.md) · [安装包清单](desktop.json)
 
@@ -52,15 +52,15 @@ node build-desktop.cjs x64
 从[官网](https://shengbomax.top/puer/)或[发布页](https://github.com/shengbomax/puer/releases)取得安装包和同版校验文件。在下载目录运行适用于系统的命令。将输出的 64 位摘要逐字与同名文件的校验值核对，不一致时停止安装。
 
 ```sh
-shasum -a 256 Puer-0.6.5-macOS-universal2.dmg
+shasum -a 256 Puer-0.6.6-macOS-universal2.dmg
 ```
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\Puer-0.6.5-Windows-x64.exe
+Get-FileHash -Algorithm SHA256 -LiteralPath .\Puer-0.6.6-Windows-x64.exe
 ```
 
 ```sh
-sha256sum Puer-0.6.5-Linux-x64.deb
+sha256sum Puer-0.6.6-Linux-x64.deb
 ```
 
 ARM64、x86、RPM 或便携版请改用实际文件名。Mac 使用本机临时签名，未经 Apple 公证。Windows 安装包未做代码签名。不要关闭系统防护。哈希可以检查文件是否与清单一致。
@@ -74,6 +74,18 @@ ARM64、x86、RPM 或便携版请改用实际文件名。Mac 使用本机临时�
 ## 名称检查
 
 运行 `python3 Tools/CheckBrand.py` 可独立核对 Mac 主程序、Xcode 构建配置、Windows 与 Linux 的包名、语言文件、AI 验证短句和说明。更新清单和安装包都使用 `shengbomax/puer`。旧版应用标识、项目格式与数据目录保持兼容。新装和升级还需要检查打包后的名称及快捷方式。
+
+### 在 Mac 上运行离线集成检查
+
+使用 Xcode 和 Python 3，在仓库根目录执行以下命令。第一条检查欢迎页、账号隔离和模拟服务。后两条准备独立目录并运行研究工作台测试。
+
+```sh
+python3 Tests/Integration/check_services.py
+(umask 077 && mkdir -p .build/verification/research)
+python3 Tests/Integration/check_services.py --research research
+```
+
+带文件参数的测试只接受 `.build/verification/` 下一级的普通文件或目录。请使用自己拥有的目录，确保其他账号无写入权限。要测试跨平台项目，可将合成的 `WindowsProjects.json` 放在该目录内，与 `research` 并列，再把文件名作为最后一个参数。测试拒绝符号链接。请勿将个人项目、账号数据或真实凭据放入测试目录。
 
 ## 发布一致性
 

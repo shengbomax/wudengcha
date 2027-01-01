@@ -9,7 +9,7 @@ os.environ['PATH']='/usr/bin:/bin'
 def require(condition,message):
  if not condition:raise RuntimeError(message)
 version=json.loads((root/'package.json').read_text())['version']
-require(version=='0.6.5' and platform.system()=='Linux','Unexpected package version or operating system')
+require(version=='0.6.6' and platform.system()=='Linux','Unexpected package version or operating system')
 target={'x86_64':('x64','amd64','x86_64',62),'aarch64':('arm64','arm64','aarch64',183)}
 arch,debarch,rpmarch,machine=target[platform.machine()]
 require(os.environ['PUER_ARCH']==arch,'Incompatible target architecture')

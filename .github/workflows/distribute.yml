@@ -1,4 +1,4 @@
-name: 普尔查 0.6.5 · 源码、版本与 Windows 各架构
+name: 普尔查 0.6.6 · 源码、版本与 Windows 各架构
 on:
   workflow_dispatch:
     inputs:
@@ -58,7 +58,7 @@ jobs:
         working-directory: Windows
         shell: pwsh
         env:
-          PUER_FROM_064: custom
+          PUER_FROM_065: custom
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           npm ci --ignore-scripts --no-audit --no-fund

@@ -1,4 +1,4 @@
-name: 普尔查 0.6.5 · Linux x64 和 ARM64 安装与启动
+name: 普尔查 0.6.6 · Linux x64 和 ARM64 安装与启动
 on:
   workflow_dispatch:
 permissions:

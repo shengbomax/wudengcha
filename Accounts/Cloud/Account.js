@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id)
   const esc = input => String(input??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[x])
   const value = id => $(id)?.value || ''
-  const version='0.6.5'
+  const version='0.6.6'
   const lang=window.PuerLocale?'<button type="button" class="small language" data-action="language" data-language>English</button>':''
   const time = ms => !ms ? '尚无记录' : new Date(ms).toLocaleString(window.PuerLocale?.code==='en'?'en-US':'zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
   const icons = {
