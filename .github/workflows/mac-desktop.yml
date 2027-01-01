@@ -1,4 +1,4 @@
-name: 普尔查 0.6.5 · 验证 Mac 通用版（Intel 与 Apple 芯片）
+name: 普尔查 0.6.6 · 验证 Mac 通用版（Intel 与 Apple 芯片）
 on:
   workflow_dispatch:
 permissions:
@@ -17,9 +17,9 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
-      IMAGE: Puer-0.6.5-macOS-universal2.dmg
-      VERSION: '0.6.5'
-      SHA256: cdb7c12ce25b84c9aa9c2aa740ca9655d6865723ca8210a3947da73e83d78f2d
+      IMAGE: Puer-0.6.6-macOS-universal2.dmg
+      VERSION: '0.6.6'
+      SHA256: 0d86ad99b458e0f497a1f5c964e23a7beb7feddf92d63ffddc11fdb399764e6e
       CPU: ${{ matrix.cpu }}
     steps:
       - name: 从公开发布页下载并核对通用安装包
@@ -40,7 +40,7 @@ jobs:
           trap 'hdiutil detach -quiet "$mount"' EXIT
           app="$mount/普尔查.app"
           codesign --verify --all-architectures --strict --deep "$app"
-          [[ "$(plutil -extract CFBundleVersion raw -o - "$app/Contents/Info.plist")" == 16 ]]
+          [[ "$(plutil -extract CFBundleVersion raw -o - "$app/Contents/Info.plist")" == 17 ]]
           [[ "$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")" == "$VERSION" ]]
           [[ -z "$(find "$app" \( -iname '*admin*' -o -name '*.sql' -o -name '*.sqlite*' -o -name '.env*' \) -print)" ]]
           plist="$app/Contents/Info.plist"

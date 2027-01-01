@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id)
   const esc = input => String(input??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[x])
   const value = id => $(id)?.value || ''
-  const version='0.6.5'
+  const version='0.6.6'
   const lang=window.PuerLocale?'<button type="button" class="small language" data-action="language" data-language>English</button>':''
   const time = ms => !ms ? '尚无记录' : new Date(ms).toLocaleString(window.PuerLocale?.code==='en'?'en-US':'zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
   const icons = {
@@ -104,7 +104,7 @@
         ${btn('send-code',codeRequested?'重新获取':'获取验证码')}</div>
       <div id="mailbox" class="mailNote between" role="status" ${codeRequested?'':'hidden'}>
         <span class="caption">请查收验证邮件，验证码 10 分钟内有效。</span></div></div>`
-    $('root').innerHTML=`<section class="auth">
+    PuerMarkup.render($('root'),`<section class="auth">
       <div class="scene"><div class="brand"><strong>普尔查</strong><span>puer</span></div>
         <p class="motto">从零散线索中，<br>找到值得相信的出处。</p></div>
       <div class="panel ${login?'':'compact'}">
@@ -123,7 +123,7 @@
             ${btn('guest',inGuest?'返回访客工作台':'以访客身份使用','secondary','device')}`:''}
         </div>
         <footer>${login?'本机会保持登录。访客仅可检索公开关键词，不能查询电话和 IP。':reset?'修改密码后，其他设备需要重新登录。':'邮箱和登录设备存于云端。电话及 IP 查询另行征求同意。项目保存在本机。'}</footer>
-      </div></section>`
+      </div></section>`)
     $('email').addEventListener('input',()=>{
       if (!codeRequested) return
       codeRequested=false
@@ -195,7 +195,7 @@
     field.type=show?'text':'password'
     button.setAttribute('aria-pressed',String(show))
     button.setAttribute('aria-label',(show?'隐藏':'显示')+document.querySelector('label[for="'+field.id+'"]').textContent)
-    button.innerHTML=icon(show?'hidden':'eye')
+    PuerMarkup.render(button,icon(show?'hidden':'eye'))
     field.focus()
   }
   function closeDialog() {
@@ -208,11 +208,11 @@
     clearNote()
     currentAction=action;currentID=id
     const d=$('dialog')
-    d.innerHTML=`<header class="between"><h2 id="dialogTitle">${esc(title)}</h2>
+    PuerMarkup.render(d,`<header class="between"><h2 id="dialogTitle">${esc(title)}</h2>
       <button type="button" aria-label="关闭" class="soft" data-action="dismiss">${icon('close')}</button>
       </header><form id="dialogForm" class="stack dialogForm" novalidate>
       ${body}${errorArea}<footer>${btn('dismiss',apply?'取消':'完成','soft')}
-      ${apply?`<button class="${style}" type="submit">${esc(apply)}</button>`:''}</footer></form>`
+      ${apply?`<button class="${style}" type="submit">${esc(apply)}</button>`:''}</footer></form>`)
     if (!d.open) d.showModal()
     d.scrollTop=0
     d.querySelector('input,select')?.focus()
@@ -296,7 +296,7 @@
   }
   function render(preserve=false) {
     const old=preserve?$('body')?.scrollTop:0
-    $('root').innerHTML=`<section class="account">
+    PuerMarkup.render($('root'),`<section class="account">
       <aside class="sidebar"><div class="who"><img src="Detective.png" alt="">
         <div><h2>普尔查账号</h2><p>${esc(profile.email)}</p></div></div>
         <nav class="tabs" aria-label="账号中心">
@@ -304,7 +304,7 @@
             ${icon({watches:'bell',notices:'box',security:'shield'}[key])}${name}${key==='notices'&&box.unread?'<b>'+box.unread+'</b>':''}</button>`).join('')}
         </nav><footer class="caption">云端账号　${version}</footer>${lang}${btn('logout','退出登录','logout','exit')}</aside>
       <section class="content"><header class="between"><h1 tabindex="-1">${labels[view]}</h1>${btn('back','返回检索','soft','back')}</header>
-      <div id="body">${view==='notices'?noticeView():view==='security'?securityView():watchView()}</div></section></section>`
+      <div id="body">${view==='notices'?noticeView():view==='security'?securityView():watchView()}</div></section></section>`)
     $('body').scrollTop=old||0
     document.body.dataset.ready='true'
   }
@@ -418,10 +418,10 @@
     else if (inGuest) perform(()=>api('back'))
   })
   function offline(info={}) {
-    $('root').innerHTML=`<section class="starting stack"><h1>暂时无法打开账号服务</h1>
+    PuerMarkup.render($('root'),`<section class="starting stack"><h1>暂时无法打开账号服务</h1>
       <p>已保存的项目会保留。可以稍后重试。</p><div class="actions">${lang}${btn('retry','重新连接','primary')}
       ${info.signedIn?btn('logout','退出登录'):btn('guest','以访客身份使用')}
-      ${info.hasWorkspace?btn('back','返回工作台'):''}</div></section>`
+      ${info.hasWorkspace?btn('back','返回工作台'):''}</div></section>`)
     document.body.dataset.ready='true'
   }
   async function init() {

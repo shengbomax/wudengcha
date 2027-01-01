@@ -1,7 +1,13 @@
 'use strict'
 // Privileged desktop adapter. The UI receives an allowlisted profile and
 // masked records only. Credentials are never included in a renderer reply.
-const {randomBytes,randomUUID}=require('node:crypto')
+const {randomBytes,randomUUID,scrypt,timingSafeEqual}=require('node:crypto')
+const derive=require('node:util').promisify(scrypt)
+// Short-lived signup binding only. Login, cloud authentication and session tokens are unchanged.
+async function signupProof(value,salt=randomBytes(16)) {
+  const hash=await derive(value,salt,32,{N:131072,r:8,p:1,maxmem:160*1024*1024})
+  return {salt,hash}
+}
 const {digest,Problem,requireThat,fields,openDatabase}=require('./base.cjs')
 const {validMask}=require('./receipts.cjs')
 const {deviceReleases}=require('./device.cjs')
@@ -11,8 +17,11 @@ const watches=new Set(['inbox','subscribe','mark-read','pause','resume','cancel'
 const offline='云端账号服务暂不可用，请检查网络后重试。'
 const expired=()=>new Problem(401,'登录已失效，请重新登录。','expired')
 function address(value){
-  requireThat(typeof value==='string'&&value.length<=254&&/^[^@\s\x00-\x1f]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(value.trim()),'请输入完整的邮箱地址。')
-  return value.trim().toLowerCase()
+  const email=typeof value==='string'&&value.length<=254?value.trim():''
+  const parts=email.split('@')
+  const labels=parts.length===2?parts[1].split('.'):[]
+  requireThat(!!parts[0]&&!/[\s\x00-\x1f]/.test(email)&&labels.length>1&&labels.every(Boolean),'请输入完整的邮箱地址。')
+  return email.toLowerCase()
 }
 function password(value,creating=false){
   requireThat(typeof value==='string'&&value.length>0&&value.length<=256&&!value.includes('\0'),'请输入密码。')
@@ -93,8 +102,12 @@ function createCloud({config,device,directory,vault,send,now=Date.now,source}){
   const release=token=>auth('revoke',{token}).catch(()=>{})
   let profile,ticket,challenge,loaded=false,db,watch,local,ticking,checked=0
   let queue=Promise.resolve(),closed=false
+  function clearChallenge(){
+    challenge?.binding?.hash.fill(0)
+    challenge=null
+  }
   const wipe=()=>{
-    ticket=undefined;profile=undefined;checked=0;challenge=undefined
+    ticket=undefined;profile=undefined;checked=0;clearChallenge()
   }
   async function detach(){
     wipe();loaded=true
@@ -118,7 +131,7 @@ function createCloud({config,device,directory,vault,send,now=Date.now,source}){
       await rpc('logout',{},fresh).catch(()=>{})
       throw new Problem(503,'无法安全保存登录状态，请检查系统凭据存储。')
     }
-    profile=result;ticket=fresh;challenge=null;checked=now()
+    profile=result;ticket=fresh;clearChallenge();checked=now()
     return {profile}
   }
   async function load(){
@@ -169,7 +182,7 @@ function createCloud({config,device,directory,vault,send,now=Date.now,source}){
       return {loggedOut:true}
     }
     if(action==='local-code'||action==='recovery')throw new Problem(400,'不支持的账号操作。')
-    if(action==='discard-code'){challenge=null;return {}}
+    if(action==='discard-code'){clearChallenge();return {}}
     const present=await load()
     if(expectedOwner&&profile?.id!==expectedOwner)throw expired()
     if(action==='state')return {mode:'cloud',profile:profile||null}
@@ -180,25 +193,33 @@ function createCloud({config,device,directory,vault,send,now=Date.now,source}){
       if(action==='registration-code'||action==='reset-code'){
         const signup=action==='registration-code'
         const userPassword=signup?password(data.password,true):null
-        challenge=null
+        clearChallenge()
         if(signup&&!(await request('/v1/rdb/rest/rpc/puer_registration',{})).accepting)
           throw new Problem(403,'暂未开放新注册。已有账号可直接登录。')
         const response=await auth('verification',{email,target:signup?'ANY':'USER',usage:signup?'email':'recovery'})
         if(!validSession(response.verification_id))throw new Problem(503,offline,'offline')
         challenge={email,kind:signup?'register':'reset',until:now()+Math.min(600,Math.max(1,Number(response.expires_in)||600))*1000,
-          id:response.verification_id,exists:response.is_user===true,binding:signup?digest(userPassword):null}
+          id:response.verification_id,exists:response.is_user===true,binding:signup?await signupProof(userPassword):null}
         return {sent:true}
       }
-      requireThat(challenge&&challenge.kind===action&&challenge.email===email&&now()<challenge.until,
+      if(challenge&&now()>=challenge.until)clearChallenge()
+      requireThat(challenge&&challenge.kind===action&&challenge.email===email,
         '请先获取当前邮箱的验证码。')
       requireThat(typeof data.code==='string'&&/^\d{6}$/.test(data.code),'请填写邮箱中的 6 位验证码。')
       const next=password(data.password,true)
-      if(action==='register')requireThat(challenge.binding===digest(next),'密码已更改，请重新获取验证码。')
+      if(action==='register'){
+        const {salt,hash}=challenge.binding
+        const proof=await signupProof(next,salt)
+        const matches=timingSafeEqual(hash,proof.hash)
+        proof.hash.fill(0)
+        if(!matches)clearChallenge()
+        requireThat(matches,'密码已更改，请重新获取验证码。')
+      }
       const verified=await auth('verification/verify',{verification_id:challenge.id,verification_code:data.code})
       if(!validSession(verified.verification_token))throw new Problem(400,'验证码错误或已过期，请检查邮箱或重新获取。')
       const verification_token=verified.verification_token
       const exists=challenge.exists
-      challenge=null
+      clearChallenge()
       if(action==='register'){
         if(exists)throw new Problem(409,'此邮箱已注册，请直接登录或重设密码。')
         return accept(await auth('signup',{email,password:next,verification_token,verification_code:data.code}))

@@ -8,7 +8,7 @@ const {spawn}=require('node:child_process')
 const {clean,terms,normalizedQuery,publicUrl,combine,forgetPhoneMatches,names,toCSV,result,revisitResult,defaultSources,canonical}=require('./core.cjs')
 const {configure,search,requestFor}=require('./network.cjs')
 const {portals,harnessPath,antigravity,Connections,verification}=require('./analysis.cjs')
-const {Library,importList}=require('./library.cjs')
+const {Library,importList,readImport}=require('./library.cjs')
 const updater=require('./updater.cjs')
 const {currentTarget,description}=require('./platform.cjs')
 const host=currentTarget()
@@ -28,8 +28,9 @@ if(development) {
   app.setPath('userData',profile)
   app.setPath('sessionData',profile)
 }
+let proofDirectory
 if(testing||verifyingAccounts) {
-  const isolated=fs.mkdtempSync(path.join(os.tmpdir(),'PuerAccountQA-'))
+  const isolated=proofDirectory=fs.mkdtempSync(path.join(os.tmpdir(),'PuerAccountQA-'))
   for(const key of ['appData','userData','sessionData'])app.setPath(key,isolated)
   app.disableHardwareAcceleration()
 }
@@ -366,8 +367,7 @@ function activateHandlers() {
     if(!data){
       const r=await dialog.showOpenDialog(main,{properties:['openFile'],filters:[{name:'清单或网址',extensions:['csv','txt']}]})
       if(r.canceled)return null
-      if((await fs.promises.stat(r.filePaths[0])).size>5000000)throw Error('请选择小于 5 MB 的文件。')
-      data=await fs.promises.readFile(r.filePaths[0],'utf8')
+      data=await readImport(r.filePaths[0],5000000,'请选择小于 5 MB 的文件。')
     }
     if(typeof data!=='string'||data.length>5000000)throw Error('内容过长。')
     const entries=importList(data)
@@ -692,8 +692,8 @@ async function smoke() {
   assert.equal(desktop('view').project.reports.length,1)
   assert.equal(desktop('view').summary.confirmed,1)
   checks.push('project-reopen')
-  const file=path.join(os.tmpdir(),'Puer-verification-'+process.pid+'.json')
-  fs.writeFileSync(file,JSON.stringify({version,checks,arch:process.arch,platform:process.platform,format:host.format}),{flag:'wx'})
+  const file=path.join(proofDirectory,'Puer-verification-'+process.pid+'.json')
+  fs.writeFileSync(file,JSON.stringify({version,checks,arch:process.arch,platform:process.platform,format:host.format}),{flag:'wx',mode:0o600})
   app.exit(0)
 }
 // The packaged smoke test runs with fresh Electron paths. No registration,
@@ -746,7 +746,7 @@ async function verifyAccounts(){
   vault.save(null)
   assert.equal(vault.read(),null)
   checks.push(linux?'keyring-roundtrip':'dpapi-roundtrip')
-  fs.writeFileSync(path.join(os.tmpdir(),'Puer-account-'+process.pid+'.json'),JSON.stringify({checks,version,platform:process.platform,arch:process.arch,format:host.format}),{flag:'wx'})
+  fs.writeFileSync(path.join(proofDirectory,'Puer-account-'+process.pid+'.json'),JSON.stringify({checks,version,platform:process.platform,arch:process.arch,format:host.format}),{flag:'wx',mode:0o600})
 }
 
 function createWindow() {

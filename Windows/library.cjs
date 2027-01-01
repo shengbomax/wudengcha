@@ -1,4 +1,5 @@
 'use strict'
+const fs=require('node:fs')
 const {randomUUID}=require('node:crypto')
 const {publicUrl,canonical,clean,names,fold}=require('./core.cjs')
 
@@ -85,4 +86,24 @@ class Library {
   }
   list(){return {rows:[...this.items.values()],dirty:this.dirty}}
 }
-module.exports={importList,Library}
+// Bind validation and the bounded read to the same open file, even if a
+// directory entry is replaced while a native file picker is being closed.
+async function readImport(file,limit,message) {
+  const flags=fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW||0)|(fs.constants.O_NONBLOCK||0)
+  const handle=await fs.promises.open(file,flags)
+  try{
+    const entry=await handle.stat()
+    const link=await fs.promises.lstat(file)
+    if(!entry.isFile()||!link.isFile()||entry.dev!==link.dev||entry.ino!==link.ino||entry.size>limit)throw Error(message)
+    const content=Buffer.alloc(entry.size+1)
+    let total=0
+    while(total<content.length){
+      const {bytesRead}=await handle.read(content,total,content.length-total,total)
+      if(bytesRead===0)break
+      total+=bytesRead
+    }
+    if(total!==entry.size)throw Error(message)
+    return content.toString('utf8',0,total)
+  }finally{await handle.close()}
+}
+module.exports={importList,Library,readImport}

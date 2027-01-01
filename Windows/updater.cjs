@@ -51,7 +51,7 @@ async function download(info,tempRoot,signal,onProgress,get=fetch,target=current
     const cancel=AbortSignal.any([signal,timeout])
     for(let i=0;i<=3;i++) {
       reply=await get(url,{redirect:'manual',credentials:'omit',cache:'no-store',signal:cancel,
-        headers:{Accept:'application/octet-stream','User-Agent':'Puer-Desktop/0.6.5'}})
+        headers:{Accept:'application/octet-stream','User-Agent':'Puer-Desktop/0.6.6'}})
       if(reply.status===200)break
       await reply.body?.cancel()
       if(![301,302,303,307,308].includes(reply.status)||!reply.headers.has('location'))throw Error()

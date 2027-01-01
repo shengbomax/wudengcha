@@ -45,7 +45,7 @@ const ResearchLiterature=(()=>{
     let token='',lastQuery=''
     const host=document.createElement('section')
     host.className='schDesk'
-    host.innerHTML=`<div class="titlebar">
+    PuerMarkup.render(host,`<div class="titlebar">
         <h1>学术检索</h1>
         <div class="row fill" role="search">
           <input id="scholarQuery" maxlength="280" aria-label="题名、主题、作者或 DOI" placeholder="输入论文题名、主题、作者或 DOI" autocomplete="off" spellcheck="false">
@@ -67,30 +67,30 @@ const ResearchLiterature=(()=>{
             <p>选中的书目可以随资料清单导出 Word。原文选段和结论仍需单独核对。</p>
           </div>
         </section>
-      </div>`
+      </div>`)
     root.replaceChildren(host)
     const q=id=>host.querySelector('#scholar'+id)
     const query=q('Query'),submit=q('Submit'),area=q('Results'),state=q('Status')
     const show=(message,error=false)=>{state.textContent=message;state.classList.toggle('warn',error)}
     function updateRetry(){
-      q('Retry').innerHTML=loading||query.value!==lastQuery?'':(data?.statuses||[]).filter(s=>s.retryable)
-        .map(s=>'<button class="small" data-engine="'+s.engine+'">补查 '+sourceNames[s.engine]+'</button>').join('')
+      PuerMarkup.render(q('Retry'),loading||query.value!==lastQuery?'':(data?.statuses||[]).filter(s=>s.retryable)
+        .map(s=>'<button class="small" data-engine="'+s.engine+'">补查 '+sourceNames[s.engine]+'</button>').join(''))
     }
     const setLoading=on=>{
       loading=on
       query.disabled=on
       updateRetry()
       if(q('Add'))q('Add').disabled=on
-      submit.innerHTML=on?icon('close')+'停止':icon('search')+'查文献'
+      PuerMarkup.render(submit,on?icon('close')+'停止':icon('search')+'查文献')
       area.setAttribute('aria-busy',String(on))
     }
-    const emptyState=(head,hint)=>{area.innerHTML='<div class="schBlank">'+empty('book',head,hint)+'</div>'}
+    const emptyState=(head,hint)=>{PuerMarkup.render(area,'<div class="schBlank">'+empty('book',head,hint)+'</div>')}
     const statuses=()=>data.statuses.map(s=>sourceNames[s.engine]+'　'+s.status+(s.perSource?' · '+s.elapsed+' ms':'')).join('　 /　 ')
     const params=()=>({token:data.token,index:data.papers.indexOf(current),id:current.id})
     function select(paper){
       current=paper
       const detail=q('Detail')
-      detail.innerHTML=details(paper,added.get(paper.id))
+      PuerMarkup.render(detail,details(paper,added.get(paper.id)))
       detail.scrollTop=0
       for(const button of q('List').children)button.setAttribute('aria-pressed',String(Number(button.dataset.paper)===paper.number))
       q('Open').onclick=()=>call('scholarOpen',params()).catch(err=>{if(active)note(err.message)})
@@ -130,14 +130,14 @@ const ResearchLiterature=(()=>{
       catch(err){q('Error').textContent=err.message}
       q('Count').textContent='显示 '+list.length+' / '+data.papers.length+' 篇'
       const container=q('List')
-      container.innerHTML=list.map(row=>`<button class="item" data-paper="${row.number}">
+      PuerMarkup.render(container,list.map(row=>`<button class="item" data-paper="${row.number}">
         <small class="between"><span>${e(origin(row))}</span><span>${row.year||'年份未知'}</span></small>
         <strong translate="no">${e(row.title)}</strong><span class="caption">${e(authors(row))}</span>
         <small>${e([row.type,row.venue].filter(Boolean).join(' · '))}</small>
-        ${flags(row)?'<span class="warn">'+e(flags(row))+'</span>':''}</button>`).join('')
+        ${flags(row)?'<span class="warn">'+e(flags(row))+'</span>':''}</button>`).join(''))
       container.scrollTop=0
       current=null
-      if(!list.length){q('Detail').innerHTML=empty('search','没有符合筛选条件的文献','试试清除筛选或放宽年份范围。');return}
+      if(!list.length){PuerMarkup.render(q('Detail'),empty('search','没有符合筛选条件的文献','试试清除筛选或放宽年份范围。'));return}
       for(const [i,button] of Array.from(container.children).entries())button.onclick=()=>select(list[i])
       const saved=preserve&&list.find(p=>p.id===preserve.id)
       select(saved||list[0])
@@ -164,7 +164,7 @@ const ResearchLiterature=(()=>{
         redraw(true)
         return
       }
-      area.innerHTML=`<div class="schGrid">
+      PuerMarkup.render(area,`<div class="schGrid">
         <aside id="scholarFilters" class="stack">
           <div class="between"><h3>筛选本批结果</h3><button id="scholarReset" class="inline small">重置</button></div>
           <div class="grid2">${textField('scholarFrom','起始年','','不限',4)}${textField('scholarTo','结束年','','不限',4)}</div>
@@ -177,7 +177,7 @@ const ResearchLiterature=(()=>{
         </aside>
         <section class="schColumn"><div class="sidehead"><strong id="scholarCount"></strong><small>文献</small></div>
           <div id="scholarList" class="list"></div></section>
-        <section id="scholarDetail" aria-label="书目详情"></section></div>`
+        <section id="scholarDetail" aria-label="书目详情"></section></div>`)
       q('Filters').oninput=redraw
       q('Reset').onclick=display
       redraw()

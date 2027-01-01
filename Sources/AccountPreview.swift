@@ -21,11 +21,18 @@ enum AccountBuild {
     }
     static let unavailable = cloud ? "云端账号服务暂不可用，请重试或使用访客检索。" : "本机账号服务暂时不可用。请重试或仅在本机使用。"
     @MainActor static func localize(_ config:WKWebViewConfiguration,_ resource:String) {
-        guard active,let script=try? ResearchRuntime.script("Localize") else{return}
-        let strings=AppLanguage.current.translations.merging(AppLanguage.table(resource)) {_,new in new}
-        guard let json=try? ResearchRuntime.encode(strings) else{return}
-        let code=AppLanguage.current.code
-        let setup=WKUserScript(source:script+"(\(json),'\(code)');",injectionTime:.atDocumentStart,forMainFrameOnly:true)
+        guard active else{return}
+        let dictionary:String
+        switch resource {
+        case "Account":dictionary=PuerScripts.accountStrings
+        case "Study":dictionary=PuerScripts.studyStrings
+        default:return
+        }
+        // The app chooses between two fixed language literals. Neither the
+        // script nor its dictionary comes from a run-time file or web page.
+        let language=AppLanguage.current.english ? "en":"zh"
+        let source=PuerScripts.localize+"(\(dictionary),'\(language)');"
+        let setup=WKUserScript(source:source,injectionTime:.atDocumentStart,forMainFrameOnly:true)
         config.userContentController.addUserScript(setup)
     }
 }
@@ -45,8 +52,20 @@ private final class AccountProcess: @unchecked Sendable {
         let script=resources.appendingPathComponent(AccountBuild.cloud ? "PuerService/online-host.cjs":"PuerService/host.cjs")
         let child=Process(), receive=Pipe(), send=Pipe()
         child.executableURL=runner
-        child.arguments=[script.path,directory.path]
-        child.currentDirectoryURL=resources
+        if AccountBuild.cloud {
+            // Bind the anonymous helper to the native account directory, never to a CLI path.
+            let manager=FileManager.default
+            try manager.createDirectory(at:directory,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+            let attributes=try manager.attributesOfItem(atPath:directory.path)
+            guard attributes[.type] as? FileAttributeType == .typeDirectory,
+                  (attributes[.ownerAccountID] as? NSNumber)?.uint32Value == getuid()
+            else { throw AIError(AccountBuild.unavailable) }
+            child.arguments=[script.path]
+            child.currentDirectoryURL=directory
+        } else {
+            child.arguments=[script.path,directory.path]
+            child.currentDirectoryURL=resources
+        }
         child.environment=["LANG":"en_US.UTF-8","PATH":"/usr/bin:/bin"]
         child.standardInput=send
         child.standardOutput=receive

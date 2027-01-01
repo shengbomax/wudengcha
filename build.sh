@@ -23,9 +23,11 @@ cp -X Info.plist "$app/Contents/"
 plutil -insert PuerCloudAccounts -bool true "$app/Contents/Info.plist"
 if [[ "$fixture" = true ]]; then plutil -insert PuerFixture -bool true "$app/Contents/Info.plist"; fi
 cp -X Tools/Artwork/Detective.png Resources/* "$resources/"
-cp -X Accounts/UI/{Account.css,Account.html,font.css,OFL.txt} Accounts/Cloud/Account.js Tools/Artwork/Detective.png "$resources/PuerAccount/"
-cp -X Localization/Client.pairs "$resources/Interface.pairs"
-cp -X Localization/{Account,Study}.pairs Localization/Localize.js "$resources/"
+cp -X Accounts/UI/{Account.css,Account.html,font.css,OFL.txt} Accounts/Cloud/Account.js Resources/ResearchMarkup.js Tools/Artwork/Detective.png "$resources/PuerAccount/"
+/usr/bin/python3 -I Tools/BuildScripts.py --strings Client > "$resources/Interface.pairs"
+for area in Account Study; do
+  /usr/bin/python3 -I Tools/BuildScripts.py --strings "$area" > "$resources/$area.pairs"
+done
 cp -X Service/{base,device,watch,receipts,cloud,online-host}.cjs Service/Node-LICENSE.txt "$resources/PuerService/"
 cp -X "$conf" "$resources/PuerService/public.json"
 # Both the UI and the account service must run natively on either CPU.
@@ -43,8 +45,9 @@ codesign --verify --strict "$app/Contents/Helpers/puer-node"
 flags=(-O -whole-module-optimization)
 if [[ "${PUER_DEBUG:-0}" = 1 ]]; then flags=(-Onone); fi
 slices="$(mktemp -d "$dest/.puer-slices.XXXXXX")"
+/usr/bin/python3 -I Tools/BuildScripts.py > "$slices/PuerScripts.swift"
 for arch in arm64 x86_64; do
-  swiftc -swift-version 5 "$flags[@]" -module-cache-path "$swift_cache" -parse-as-library -target "$arch-apple-macos14.0" Sources/*.swift Tests/*.swift -o "$slices/$arch"
+  swiftc -swift-version 5 "$flags[@]" -module-cache-path "$swift_cache" -parse-as-library -target "$arch-apple-macos14.0" Sources/*.swift Tests/*.swift "$slices/PuerScripts.swift" -o "$slices/$arch"
 done
 executable="$(plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")"
 [[ "$executable" == 普尔查 ]] || { echo '当前主程序名称不匹配' >&2; exit 1; }

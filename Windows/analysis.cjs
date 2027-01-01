@@ -21,15 +21,49 @@ const bases={openai:'https://api.openai.com/v1',gemini:'https://generativelangua
   doubao:'https://ark.cn-beijing.volces.com/api/v3',deepseek:'https://api.deepseek.com'}
 const verification='只回复一行 PUER_OK，不使用工具或文件。'
 
-function harnessPath() {
+// Resolve trusted OS locations in the main process only. No search path, shell
+// input, renderer-provided filename or unvalidated environment path may select a binary.
+function windowsFolders(){
   if(process.platform!=='win32')return null
-  for(const dir of [process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA,'Programs'),process.env.ProgramFiles]) {
-    if(!dir || !path.isAbsolute(dir))continue
+  const hint=(process.env.SystemRoot||'').toLowerCase()
+  const home=os.userInfo().homedir
+  if(!/^[a-z]:\\/i.test(home)||/[\x00-\x1f"]/.test(home))return null
+  for(const drive of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){
+    const system=drive+':\\Windows'
+    if(system.toLowerCase()!==hint)continue
+    const local=path.join(home,'AppData','Local')
+    const programs=[path.join(local,'Programs'),drive+':\\Program Files',drive+':\\Program Files (x86)']
+    return {system,local,programs,home}
+  }
+  return null
+}
+function nativeFile(file,windows=true) {
+  try{
+    const actual=fs.realpathSync.native(file)
+    if(windows&&actual.toLowerCase()!==file.toLowerCase())return false
+    const fd=fs.openSync(file,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW||0)|(fs.constants.O_NONBLOCK||0))
+    try{
+      const stat=fs.fstatSync(fd)
+      if(!stat.isFile()||!stat.size)return false
+      if(!windows&&(!(stat.mode&0o111)||stat.mode&0o022||![0,process.getuid()].includes(stat.uid)))return false
+      const magic=windows?Buffer.from([77,90]):Buffer.from([127,69,76,70])
+      const bytes=Buffer.alloc(magic.length)
+      return fs.readSync(fd,bytes,0,bytes.length,0)===bytes.length&&bytes.equals(magic)
+    }finally{fs.closeSync(fd)}
+  }catch{return false}
+}
+function harnessPath() {
+  const folders=windowsFolders()
+  if(!folders)return null
+  for(const dir of folders.programs){
     for(const name of ['DeepSeek Harness','deepseek-harness']) {
       const base=path.join(dir,name)
       const exe=path.join(base,'DeepSeek Harness.exe')
       const cmd=path.join(base,'resources','runtime','cli','bin','dsh.cmd')
-      if(fs.existsSync(exe) && fs.existsSync(cmd))return {exe,cmd}
+      if(!nativeFile(exe)||/[\x00-\x1f"%!^<>|&]/.test(cmd))continue
+      try{
+        if(fs.realpathSync.native(cmd).toLowerCase()===cmd.toLowerCase()&&fs.lstatSync(cmd).isFile())return {exe,cmd}
+      }catch{}
     }
   }
   return null
@@ -64,21 +98,21 @@ function settings(input) {
 // shim, search the working directory or accept an executable from the renderer.
 function antigravityPath() {
   if(process.platform==='linux'){
-    for(const candidate of ['/usr/bin/agy','/usr/local/bin/agy',path.join(os.homedir(),'.local','bin','agy'),path.join(os.homedir(),'.agy','bin','agy')]){
+    const home=os.userInfo().homedir
+    const roots=['/usr/bin','/usr/local/bin',path.join(home,'.local','bin'),path.join(home,'.agy','bin')]
+    for(const dir of roots){
       try{
-        const file=fs.realpathSync(candidate),st=fs.statSync(file)
-        if(!st.isFile()||!(st.mode&0o111)||st.mode&0o022||![0,process.getuid()].includes(st.uid))continue
-        const fd=fs.openSync(file,'r'),signature=Buffer.alloc(4)
-        try{fs.readSync(fd,signature,0,4,0)}finally{fs.closeSync(fd)}
-        if(signature.equals(Buffer.from([127,69,76,70])))return file
+        const file=fs.realpathSync.native(path.join(dir,'agy'))
+        if(!file.startsWith('/usr/')&&!file.startsWith('/opt/')&&!file.startsWith(home+path.sep))continue
+        if(nativeFile(file,false))return file
       }catch{}
     }
     return null
   }
-  const base=process.env.LOCALAPPDATA
-  if(process.platform!=='win32'||!base||!path.isAbsolute(base))return null
-  const exe=path.join(base,'agy','bin','agy.exe')
-  return fs.statSync(exe,{throwIfNoEntry:false})?.isFile()?exe:null
+  const folders=windowsFolders()
+  if(!folders)return null
+  const exe=path.join(folders.local,'agy','bin','agy.exe')
+  return nativeFile(exe)?exe:null
 }
 const agyArgs=['--input-format','stream-json','--output-format','stream-json',
   '--disable-slash-commands','--sandbox','--print-timeout','120s','--settings',
@@ -99,30 +133,49 @@ function antigravityAnswer(output){
   if(answer===undefined)throw invalid
   return answer
 }
+// A 32-bit Windows client can resolve System32 to the system's WOW64 directory.
+function systemTool(folders,name){
+  if(!folders||!['cmd.exe','taskkill.exe'].includes(name))return null
+  try{
+    const expected=path.join(folders.system,'System32',name)
+    const resolved=fs.realpathSync.native(expected)
+    const approved=['System32','SysWOW64'].map(dir=>path.join(folders.system,dir,name).toLowerCase())
+    if(!approved.includes(resolved.toLowerCase())||!nativeFile(resolved))return null
+    return resolved
+  }catch{return null}
+}
 function stopProcess(child){
   if(!child.pid||child.exitCode!==null)return
-  if(process.platform!=='win32'||!process.env.SystemRoot){child.kill();return}
-  const killer=spawn(path.join(process.env.SystemRoot,'System32','taskkill.exe'),['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'})
+  const folders=windowsFolders()
+  if(!folders||!Number.isSafeInteger(child.pid)||child.pid<1){child.kill();return}
+  const taskkill=systemTool(folders,'taskkill.exe')
+  if(!taskkill){child.kill();return}
+  const killer=spawn(taskkill,['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'})
   killer.once('error',()=>child.kill())
   killer.once('close',code=>{if(code!==0)child.kill()})
 }
 function agyEnvironment(temp,probe){
   const env={TEMP:temp,TMP:temp,NO_COLOR:'1',TERM:'dumb'}
-  for(const key of ['SystemRoot','WINDIR','SystemDrive','COMSPEC','ProgramFiles','PROCESSOR_ARCHITECTURE']){
-    if(process.env[key])env[key]=process.env[key]
+  const folders=windowsFolders()
+  if(folders){
+    const {system,programs}=folders
+    Object.assign(env,{SystemRoot:system,WINDIR:system,SystemDrive:system.slice(0,2),
+      COMSPEC:path.join(system,'System32','cmd.exe'),ProgramFiles:programs[1],
+      PROCESSOR_ARCHITECTURE:process.env.PROCESSOR_ARCHITECTURE,NoDefaultCurrentDirectoryInExePath:'1'})
   }
   if(process.platform==='linux'){
     env.PATH='/usr/local/bin:/usr/bin:/bin'
-    env.HOME=probe?temp:os.homedir()
+    env.HOME=probe?temp:os.userInfo().homedir
     env.TMPDIR=temp
     if(!probe)for(const key of ['XDG_CONFIG_HOME','XDG_DATA_HOME','XDG_RUNTIME_DIR','DBUS_SESSION_BUS_ADDRESS'])if(process.env[key])env[key]=process.env[key]
   }
   if(env.SystemRoot)env.PATH=path.join(env.SystemRoot,'System32')+';'+env.SystemRoot
   if(probe)return {...env,USERPROFILE:temp,HOME:temp,LOCALAPPDATA:temp,APPDATA:temp}
-  for(const key of ['USERPROFILE','HOMEDRIVE','HOMEPATH','APPDATA','LOCALAPPDATA','USERNAME']){
-    if(process.env[key])env[key]=process.env[key]
+  if(folders){
+    const {home,local}=folders
+    Object.assign(env,{USERPROFILE:home,HOME:home,HOMEDRIVE:home.slice(0,2),HOMEPATH:home.slice(2),
+      USERNAME:os.userInfo().username,APPDATA:path.join(home,'AppData','Roaming'),LOCALAPPDATA:local})
   }
-  if(env.USERPROFILE)env.HOME=env.USERPROFILE
   const proxy=/^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):(\d{1,5})\/?$/i.exec(process.env.HTTPS_PROXY||'')
   if(proxy&&Number(proxy[2])>0&&Number(proxy[2])<=65535){
     env.HTTPS_PROXY='http://'+proxy[1]+':'+proxy[2]
@@ -134,6 +187,8 @@ class AntigravityClient {
   constructor(find=antigravityPath,start=spawn){this.find=find;this.start=start}
   async run(exe,mode,signal,prompt){
     if(signal?.aborted)throw Error('已停止。')
+    if(!['help','login','message'].includes(mode)||!exe||exe!==this.find())
+      throw Error('请检查 Antigravity CLI 的安装位置。')
     const help=mode==='help', login=mode==='login'
     const args=help?['--help']:login?['login','--status']:agyArgs
     const temp=fs.mkdtempSync(path.join(os.tmpdir(),'puer-agy-'))
@@ -199,14 +254,18 @@ const antigravity=new AntigravityClient()
 function runHarness(tool,prompt,probe,signal) {
   return new Promise((resolve,reject)=>{
     if(signal?.aborted)return reject(Error('已停止。'))
+    const folders=windowsFolders()
+    if(!folders||tool.cmd!==harnessPath()?.cmd)return reject(Error('请检查 DeepSeek Harness 的安装位置。'))
+    const {home,local,system,programs}=folders
+    const cmdPath=systemTool(folders,'cmd.exe')
+    if(!cmdPath)return reject(Error('请检查 Windows 系统工具的安装位置。'))
     const temp=fs.mkdtempSync(path.join(os.tmpdir(),'puer-'))
-    const env={}
-    for(const key of ['SystemRoot','WINDIR','SystemDrive','COMSPEC','USERPROFILE','APPDATA','LOCALAPPDATA','HOMEDRIVE','HOMEPATH','PATH','PATHEXT','ProgramFiles']) {
-      if(process.env[key])env[key]=process.env[key]
-    }
-    env.TEMP=env.TMP=temp
+    const env={SystemRoot:system,WINDIR:system,SystemDrive:system.slice(0,2),COMSPEC:cmdPath,
+      USERPROFILE:home,HOME:home,APPDATA:path.join(home,'AppData','Roaming'),LOCALAPPDATA:local,
+      HOMEDRIVE:home.slice(0,2),HOMEPATH:home.slice(2),ProgramFiles:programs[1],TEMP:temp,TMP:temp,
+      PATH:[path.join(system,'System32'),system,path.join(programs[1],'nodejs')].join(';'),
+      PATHEXT:'.COM;.EXE;.BAT;.CMD',NoDefaultCurrentDirectoryInExePath:'1'}
     if(probe)Object.assign(env,{USERPROFILE:temp,HOME:temp,DSH_HOME:path.join(temp,'dsh'),LOCALAPPDATA:temp,APPDATA:temp})
-    const cmdPath=path.join(process.env.SystemRoot,'System32','cmd.exe')
     const args=probe?'--profile headless --help':'--profile headless --permission-mode read-only --approval-policy never -'
     // The path travels as a quoted environment expansion, never combined with user input.
     env.PUER_DSH=tool.cmd

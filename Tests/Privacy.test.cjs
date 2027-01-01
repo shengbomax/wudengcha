@@ -53,7 +53,7 @@ test('rejects missing, malformed and overly large inputs without echoing them',(
   assert.throws(()=>scan({consent:true,paste:'text'}),/至少/)
   assert.throws(()=>scan({...tel,useProject:true}),/粘贴/)
   assert.throws(()=>scan({...tel,paste:'a'.repeat(50001)}),/50,000/)
-  for(const bad of [{phone:'abc12345'},{code:codes.GB},{phone:'121'},{email:'wrong@example'},
+  for(const bad of [{phone:'abc12345'},{code:codes.GB},{phone:'121'},{email:'wrong@example'},{email:'one..two@example.org'},{email:'t@example..org'},{email:'t@'+('a'.repeat(64))+'.org'},
        {username:'@'},{username:'*'}, {username:'a,b'},{ip:'192.0.2.300'},{ip:'192.0.02.10'}]){
     assert.throws(()=>scan({...tel,paste:'text',...bad}),err=>!err.message.includes(Object.values(bad)[0]))
   }

@@ -76,3 +76,26 @@ test('普尔查导入提示仅使用现名，旧版项目正常预览且不覆�
     assert.equal(handle('json'),original)
   }
 })
+
+test('Packaged offline views share the checked fragment renderer',()=>{
+  const root=path.join(__dirname,'..')
+  for(const [page,script] of [['Accounts/UI/Account.html','Account.js'],['Resources/Research.html','ResearchUI.js']]){
+    const html=fs.readFileSync(path.join(root,page),'utf8')
+    assert.match(html,/script-src 'self'/)
+    assert.match(html,/connect-src 'none'/)
+    assert.equal(html.match(/src="ResearchMarkup.js"/g)?.length,1)
+    assert.ok(html.indexOf('ResearchMarkup.js')<html.indexOf(script))
+  }
+  for(const f of ['Accounts/Cloud/Account.js',...['Diagnostic','Identity','Literature','Privacy','Self','UI'].map(s=>'Resources/Research'+s+'.js')]){
+    const code=fs.readFileSync(path.join(root,f),'utf8')
+    assert.doesNotMatch(code,/\.(?:innerHTML|outerHTML)\s*=|\.insertAdjacentHTML\(/)
+    assert.match(code,/PuerMarkup\.render\(/)
+  }
+  const renderer=fs.readFileSync(path.join(root,'Resources','ResearchMarkup.js'))
+  const setup=fs.readFileSync(path.join(root,'Windows','prepare.cjs'),'utf8')
+  assert.ok(setup.includes("path.join(account,'ResearchMarkup.js')"))
+  // Standalone Mac test runs do not have a prepared Electron tree.
+  if(fs.existsSync(path.join(root,'Windows','account','Account.html'))){
+    for(const group of ['assets','account'])assert.deepEqual(fs.readFileSync(path.join(root,'Windows',group,'ResearchMarkup.js')),renderer)
+  }
+})

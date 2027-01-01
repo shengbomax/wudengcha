@@ -25,7 +25,7 @@ function packageName(version,{os,arch,format}) {
   throw Error('未找到适用于这台电脑的安装包。')
 }
 function description(host) {
-  packageName('0.6.5',host)
+  packageName('0.6.6',host)
   return (host.os==='linux'?'Linux':'Windows')+' '+({x64:'x64',arm64:'ARM64',ia32:'x86'})[host.arch]
 }
 module.exports={currentTarget,packageName,description}

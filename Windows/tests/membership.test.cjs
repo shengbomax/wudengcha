@@ -140,3 +140,50 @@ test('Shared desktop translations match the active computer and the IP disclosur
   assert.match(read('Windows/index.html'),/自动发给 ipwho[.]is/)
   assert.match(read('Localization/Windows.pairs'),/automatically sends this address/)
 })
+
+test('Imports enforce the byte limit on the file actually opened',async ctx=>{
+  const {readImport}=require('../library.cjs')
+  const dir=folder(ctx),file=path.join(dir,'notes.txt')
+  fs.writeFileSync(file,'普尔查')
+  assert.equal(await readImport(file,9,'size'),'普尔查')
+  await assert.rejects(readImport(file,8,'size'),/size/)
+  await assert.rejects(readImport(dir,100,'type'))
+  if(process.platform!=='win32'){
+    const link=path.join(dir,'indirect.txt')
+    fs.symlinkSync(file,link)
+    await assert.rejects(readImport(link,9,'type'))
+  }
+})
+test('An unexpected vault file is rejected before decryption',ctx=>{
+  const dir=folder(ctx),slot=path.join(dir,'desktop.bin')
+  let calls=0
+  const store=sessionStore(dir,{isEncryptionAvailable:()=>true,decryptString:()=>{calls++}},'win32')
+  fs.writeFileSync(slot,Buffer.alloc(16385))
+  assert.throws(()=>store.read())
+  fs.writeFileSync(slot,'')
+  assert.throws(()=>store.read())
+  if(process.platform!=='win32'){
+    const other=path.join(dir,'other')
+    fs.writeFileSync(other,'fixture')
+    fs.unlinkSync(slot)
+    fs.symlinkSync(other,slot)
+    assert.throws(()=>store.read())
+  }
+  assert.equal(calls,0)
+})
+test('Legacy copy handles two confirmations and never overwrites a newly created target',async ctx=>{
+  const dir=folder(ctx),source=path.join(dir,'legacy.sqlite'),marker=path.join(dir,'legacy-library-copied')
+  const {DatabaseSync}=require('node:sqlite')
+  const db=new DatabaseSync(source)
+  db.exec('CREATE TABLE projects(id TEXT PRIMARY KEY,body TEXT)')
+  db.close()
+  const copy=(name,ask)=>offerLegacy({source,folder:dir,target:path.join(dir,name),ask})
+  assert.equal(await copy('busy',()=>{fs.writeFileSync(path.join(dir,'busy'),'keep');return true}),false)
+  assert.equal(fs.readFileSync(path.join(dir,'busy'),'utf8'),'keep')
+  assert.ok(!fs.existsSync(marker))
+  const replies=await Promise.all(['one','two'].map(name=>copy(name,()=>true)))
+  assert.equal(replies.filter(Boolean).length,1)
+  assert.equal(['one','two'].filter(name=>fs.existsSync(path.join(dir,name))).length,1)
+  assert.equal(fs.readFileSync(marker,'utf8'),'1')
+  assert.equal(await copy('three',()=>assert.fail('Already copied')),false)
+})
