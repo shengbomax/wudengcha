@@ -44,35 +44,48 @@ def verified_probe(args):
         if mode == flag and len(args) == 1:
             return [flag], 1500
 
-    def readable(value, extension):
-        p = Path(value)
-        if p.is_symlink() or p.suffix.lower() != extension:
-            raise SystemExit('Unexpected verification input')
-        p = p.resolve(strict=True)
-        if not (p.is_dir() if extension == '.app' else p.is_file()):
-            raise SystemExit('Unexpected verification input type')
-        return str(p)
+    # Inputs and results live one level below .build/verification, staged
+    # by the test operator. CLI arguments select existing entries only.
+    workspace = Path(__file__).resolve().parents[2] / '.build' / 'verification'
+    def owned_directory(folder):
+        if folder.resolve(strict=True) != folder:
+            raise SystemExit('Use an ordinary verification directory')
+        info = folder.stat()
+        if not folder.is_dir() or info.st_uid != os.getuid() or info.st_mode & 0o022:
+            raise SystemExit('Use an owned verification directory without shared writes')
+    owned_directory(workspace)
 
-    def output(value):
-        dest = Path(value)
-        if dest.is_symlink() or '..' in dest.parts:
-            raise SystemExit('Expected a local test folder')
-        dest = dest.resolve()
-        if not dest.name or (dest.exists() and (not dest.is_dir() or dest.stat().st_uid != os.getuid())):
-            raise SystemExit('Expected an owned test folder')
-        return str(dest)
+    def select(value, extension=None):
+        for entry in workspace.iterdir():
+            if value not in (entry.name, str(entry)) or entry.name.startswith(('.', '-')):
+                continue
+            if entry.is_symlink() or entry.resolve(strict=True) != entry:
+                raise SystemExit('Verification inputs cannot be links')
+            if extension is None:
+                if entry.suffix:
+                    raise SystemExit('Use an empty-suffix output folder')
+                owned_directory(entry)
+            else:
+                if entry.suffix != extension or entry.stat().st_uid != os.getuid():
+                    raise SystemExit('Unexpected verification input')
+                if extension == '.app':
+                    owned_directory(entry)
+                elif not entry.is_file() or entry.stat().st_mode & 0o022:
+                    raise SystemExit('Expected a local fixture or disk image')
+            return str(entry)
+        raise SystemExit('Select a staged entry in .build/verification')
 
     for flag in ('--google-once', '--public-pages'):
         if mode == flag and len(args) == 2:
-            return [flag, output(args[1])], 170
+            return [flag, select(args[1])], 170
     if mode == '--research' and len(args) in (2, 3):
-        values = ['--research', output(args[1])]
+        values = ['--research', select(args[1])]
         if len(args) == 3:
-            values.append(readable(args[2], '.json'))
+            values.append(select(args[2], '.json'))
         return values, 100
     for flag, timeout in (('--package', 300), ('--published', 900)):
         if mode == flag and len(args) == 3:
-            return [flag, readable(args[1], '.app'), readable(args[2], '.dmg')], timeout
+            return [flag, select(args[1], '.app'), select(args[2], '.dmg')], timeout
     raise SystemExit('Unexpected verification mode or argument count')
 
 def main():

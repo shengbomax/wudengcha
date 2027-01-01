@@ -22,7 +22,9 @@ fs.writeFileSync(path.join(dest,'markup-LICENSES.txt'),markupLicenses.join('\n\n
 for (const region of Object.keys(codes)) {
   const name=region.toLowerCase()+'.svg'
   const original=path.join(flags,'flags','4x3',name)
-  if (fs.existsSync(original)) fs.copyFileSync(original,path.join(dest,'flags',name))
+  if(!/^[a-z]{2}(?:-[a-z]+)?[.]svg$/.test(name))throw Error('Invalid flag name')
+  try{fs.copyFileSync(original,path.join(dest,'flags',name))}
+  catch(error){if(error.code!=='ENOENT')throw error}
 }
 
 const root=path.resolve(__dirname,'..')
@@ -30,10 +32,19 @@ const read=(...parts)=>fs.readFileSync(path.join(root,...parts),'utf8')
 function loadPublicConfig(){
   if(process.env.PUER_PUBLIC_JSON)return JSON.parse(process.env.PUER_PUBLIC_JSON)
   if(process.argv.includes('--public-stdin'))return JSON.parse(fs.readFileSync(0,'utf8'))
-  const file=path.join(root,'.build','public.json')
+  const folder=path.join(root,'.build'), file=path.join(folder,'public.json')
   if(!process.env.PUER_PUBLIC_CONFIG||path.resolve(process.env.PUER_PUBLIC_CONFIG)!==file||
-     fs.realpathSync.native(file)!==file||!fs.lstatSync(file).isFile())throw Error('Use .build/public.json or --public-stdin')
-  return JSON.parse(fs.readFileSync(file,'utf8'))
+     fs.realpathSync.native(folder)!==folder)throw Error('Use .build/public.json or --public-stdin')
+  // Inspect the open file and read that same descriptor, never a second
+  // pathname lookup. On hosts without O_NOFOLLOW use the stdin/JSON modes.
+  const {O_RDONLY,O_NOFOLLOW,O_NONBLOCK}=fs.constants
+  if(!O_NOFOLLOW||!O_NONBLOCK)throw Error('Use --public-stdin on this platform')
+  const fd=fs.openSync(file,O_RDONLY|O_NOFOLLOW|O_NONBLOCK)
+  try{
+    const st=fs.fstatSync(fd)
+    if(!st.isFile()||st.size<2||st.size>65536)throw Error('Unexpected public configuration file')
+    return JSON.parse(fs.readFileSync(fd,'utf8'))
+  }finally{fs.closeSync(fd)}
 }
 const dictionary=new Map()
 for(const file of ['Account','Client','Study','Windows']){

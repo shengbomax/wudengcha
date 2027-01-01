@@ -14,7 +14,7 @@ const packages=[
   {platform:'mac',name:'Puer-0.6.5-macOS-universal2.dmg',hash:process.env.MAC_SHA256?.toLowerCase()},
   {platform:'windows',name:'Puer-0.6.5-Windows-x64.exe',hash:process.env.WINDOWS_SHA256?.toLowerCase()}
 ]
-const source=process.env.DOWNLOAD_SOURCE
+const source=['website','release','direct','desktop'].find(mode=>mode===process.env.DOWNLOAD_SOURCE)
 let stage='configuration'
 class CheckFailure extends Error {}
 function check(ok,message){if(!ok)throw new CheckFailure(message)}
@@ -244,8 +244,7 @@ async function main(){
   await releaseFiles(root)
   const windows=packages.find(item=>item.platform==='windows')
   if(source==='release')await checkWindowsUpdate(root,windows)
-  if(source==='direct')await verifyDirect(root,windows)
-  else await verifyInstallInput(root,windows)
+  await verifyInstallInput(root,windows)
 }
 async function verifyDirect(root,windows){
   stage='same-origin Windows direct link'
@@ -269,9 +268,11 @@ async function verifyDirect(root,windows){
   },fs.createWriteStream(target,{flags:'wx'}))
   check(await verifyFile(target,windows),'Direct link bytes differ from release')
   console.log('PASS full website link without JavaScript',windows.size,windows.hash)
+  return target
 }
 async function verifyInstallInput(root,windows){
   let installer=path.join(root,windows.name)
+  if(source==='direct')installer=await verifyDirect(root,windows)
   if(source==='website'){
     stage='browser startup'
     const {chromium}=require('playwright-core')
@@ -295,13 +296,15 @@ async function verifyInstallInput(root,windows){
     }finally{await browser.close()}
     check(!failures,'One or more website clicks failed')
   }
+  // All three routes must pass the identical pinned digest check before staging.
   stage='final verified Windows installer'
+  check(await verifyFile(installer,windows),'Unverified installation input')
   const folder=path.join(__dirname,'..','dist')
   fs.mkdirSync(folder,{recursive:true})
   const target=path.join(folder,windows.name)
   fs.copyFileSync(installer,target,fs.constants.COPYFILE_EXCL)
   check(await verifyFile(target,windows),'Installer changed before installation')
-  console.log('PASS installation input from',source==='website'?'anonymous Windows guide click':'anonymous GitHub release')
+  console.log('PASS installation input from',source)
 }
 main().catch(error=>{
   // Playwright and fetch exceptions can include short-lived signed asset URLs.

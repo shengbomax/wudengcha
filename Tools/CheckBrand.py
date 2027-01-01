@@ -99,7 +99,7 @@ def audit(root):
     return errors
 if __name__=='__main__':
     root=Path(__file__).resolve().parents[1]
-    if len(sys.argv)>2 or (len(sys.argv)==2 and Path(sys.argv[1]).resolve()!=root):
+    if len(sys.argv)>2 or (len(sys.argv)==2 and sys.argv[1] not in (str(root), str(root)+'/') and not (sys.argv[1]=='.' and Path.cwd()==root)):
         raise SystemExit('Check only the source tree containing this script')
     errors=audit(root)
     if errors:
