@@ -4,6 +4,7 @@ const path=require('node:path')
 const fs=require('node:fs')
 const {randomUUID}=require('node:crypto')
 const {pathToFileURL}=require('node:url')
+const {readImport}=require('./library.cjs')
 const {clean,publicUrl}=require('./core.cjs')
 const {core,codes}=require('./resources.cjs')
 const {openDesk,checker,zipWord,captureScript}=require('./research.cjs')
@@ -355,8 +356,8 @@ function createStudio({parent,cloud,settings,preview,testing,notify,revisit,prof
       const picker=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'研究项目或旧清单',extensions:['json','csv']}]})
       if(picker.canceled)return null
       const location=picker.filePaths[0]
-      if((await fs.promises.stat(location)).size>24000000)throw Error('请选择不超过 24 MB 的本机文件。')
-      return handle('loadFile',{text:await fs.promises.readFile(location,'utf8'),csv:/\.csv$/i.test(location)})
+      const text=await readImport(location,24000000,'请选择不超过 24 MB 的本机文件。')
+      return handle('loadFile',{text,csv:/\.csv$/i.test(location)})
     }
     return desktop(action,data)
   }

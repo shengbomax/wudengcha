@@ -8,7 +8,7 @@ PUBLIC = {'Sources','Tests','Accounts','Service','Localization','Linux','Windows
 SKIP={'node_modules','.build','.git','xcuserdata','dist','__pycache__','assets','local-ui'}
 def normalize(body):
     v=unicodedata.normalize('NFKC',html.unescape(body))
-    return re.sub(r'\\u([0-9a-fA-F]{4})',lambda m:chr(int(m[1],16)),v).replace('\u200b','').replace('\ufeff','')
+    return re.sub(r'\\u([0-9a-fA-F]{4})',lambda m:chr(int(m[1],16)),v).replace(chr(0x200B),'').replace(chr(0xFEFF),'')
 def legacy_ok(path,line):
     # Only erase the technical literals in their specific contexts, never a whole line.
     value=line
@@ -98,7 +98,9 @@ def audit(root):
             check(not FORMER.search(legacy_ok(rel,line)),rel+' line '+str(i))
     return errors
 if __name__=='__main__':
-    root=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else Path(__file__).resolve().parents[1]
+    root=Path(__file__).resolve().parents[1]
+    if len(sys.argv)>2 or (len(sys.argv)==2 and Path(sys.argv[1]).resolve()!=root):
+        raise SystemExit('Check only the source tree containing this script')
     errors=audit(root)
     if errors:
         for error in errors:print('CHECK',error)

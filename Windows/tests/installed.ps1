@@ -98,7 +98,18 @@ public static class PuerProcessImage {
   Write-Host "Windows shortcut metadata, path exact=$nameExact short=$alias lossy=$lossy empty=$(-not $reported) unicodeName=$($reported.EndsWith('普尔查.exe')) shellExact=$shellExact"
   Write-Host "PASS Windows $cpu $mode location, version, executable and Start Menu entry"
 }
-$env:PUER_TEST_INSTALL = $target
+# A new verification root keeps a reused PID from matching stale evidence.
+$proofRoot = [IO.Directory]::CreateTempSubdirectory('PuerChecks-').FullName
+$env:TEMP = $proofRoot
+$env:TMP = $proofRoot
+function Read-Verification([string] $Filename) {
+  $files = @(Get-ChildItem -LiteralPath $proofRoot -Directory -Filter 'PuerAccountQA-*' |
+    Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
+    ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -File -Filter $Filename } |
+    Where-Object { $_.Name -ceq $Filename -and $_.Length -lt 65536 -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) })
+  if ($files.Count -ne 1) { throw 'Missing or ambiguous verification record' }
+  return (Get-Content -LiteralPath $files[0].FullName -Raw | ConvertFrom-Json)
+}
 $bytes = [IO.File]::ReadAllBytes($binary.FullName)
 $offset = [BitConverter]::ToInt32($bytes, 0x3c)
 if ([BitConverter]::ToUInt16($bytes,$offset + 4) -ne $machine) { throw 'Installed CPU mismatch' }
@@ -107,8 +118,7 @@ if ($mode -in @('default','fresh','custom')) {
 } else {
   $processID = Invoke-DesktopCheck $binary.FullName '--verify-ui' 100
 }
-$marker = Join-Path ([IO.Path]::GetTempPath()) "Puer-verification-$processID.json"
-$proof = Get-Content -LiteralPath $marker -Raw | ConvertFrom-Json
+$proof = Read-Verification "Puer-verification-$processID.json"
 if ($proof.version -ne '0.6.5' -or $proof.arch -ne $arch -or $proof.platform -ne 'win32') { throw 'Wrong version or platform' }
 foreach ($name in @('public-markup','first-run','skip','keyword-only','multi-term','preview-intent','save-to-list','simulated-deepseek','report','update-intent','renderer-isolation','packaged-resources','five-default-sources','masked-preview','studio-isolation','project-save','selection-capture','report-anchors','project-reopen',
   'provider-icons','antigravity-login-guide','gemini-api-option','antigravity-recheck','simulated-antigravity','simulated-antigravity-report',
@@ -118,7 +128,7 @@ foreach ($name in @('public-markup','first-run','skip','keyword-only','multi-ter
   Write-Output "PASS installed $name"
 }
 $accountPid = Invoke-DesktopCheck $binary.FullName '--verify-cloud-ui' 100
-$accountProof = Get-Content -LiteralPath (Join-Path ([IO.Path]::GetTempPath()) "Puer-account-$accountPid.json") -Raw | ConvertFrom-Json
+$accountProof = Read-Verification "Puer-account-$accountPid.json"
 if ($accountProof.version -ne '0.6.5' -or $accountProof.arch -ne $arch -or $accountProof.platform -ne 'win32') { throw 'Account page version mismatch' }
 foreach ($name in @('cloud-start','isolated-account','no-local-code','register','bilingual-account','guest-capabilities','guest-ipc','bilingual-home','no-guest-project','dpapi-roundtrip')) {
   if ($name -notin $accountProof.checks) { throw "Missing test $name" }
@@ -129,7 +139,9 @@ Write-Output "Verified installed Windows $cpu $($proof.version)"
 Write-Output "Windows package SHA256 $hash"
 "hash=$hash" >> $env:GITHUB_OUTPUT
 
-node tests/public-package.cjs
+Push-Location -LiteralPath $target
+try { node (Join-Path $PSScriptRoot 'public-package.cjs') }
+finally { Pop-Location }
 if ($LASTEXITCODE -ne 0) { throw 'Installed resources check failed' }
 if ($env:GITHUB_ACTIONS -eq 'true' -and $env:PUER_VERIFY_UNINSTALL -eq '1') {
   # Only on the disposable hosted runner. Never operate on an existing profile.

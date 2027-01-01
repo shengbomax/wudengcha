@@ -168,3 +168,19 @@ test('Gateway rejects admin credentials, other projects, injected endpoints and 
     assert.throws(()=>gateway(config))
   await assert.rejects(gateway(cfg())('/auth/v1/signin?bad=1'))
 })
+
+test('Changed signup details invalidate the pending check without submitting a code',async ctx=>{
+  const r=runner(ctx),desktop=r.use('Linux')
+  assert.ok((await desktop('registration-code',r.login)).ok)
+  const calls=r.calls.length
+  const changed={...r.login,password:r.login.password+'X',code:r.code}
+  assert.equal((await desktop('register',changed)).ok,false)
+  assert.equal((await desktop('register',{...r.login,code:r.code})).ok,false)
+  assert.equal(r.calls.length,calls)
+  assert.equal(r.states.size,0)
+  assert.ok((await desktop('registration-code',r.login)).ok)
+  assert.ok((await desktop('discard-code')).ok)
+  assert.equal((await desktop('register',{...r.login,code:r.code})).ok,false)
+  assert.ok((await desktop('registration-code',r.login)).ok)
+  assert.deepEqual((await desktop('register',{...r.login,code:r.code})).value.profile,r.profile)
+})

@@ -184,3 +184,11 @@ test('selected paper alone reaches the project, and its warnings survive JSON an
   handle('scholarClear')
   assert.throws(()=>handle('scholarAdd',key))
 })
+
+test('Bibliographic text separates markup and never joins fragments into a new tag',()=>{
+  const title=['First&lt;i&gt;part&lt;/i&gt;next <b>piece</b> A < B > C']
+  const record=samples([{...cr,title}],[]).papers[0]
+  assert.equal(record.title,'First part next piece A ＜ B ＞ C')
+  const incomplete=samples([{...cr,title:['&lt;unfinished']}],[]).papers[0]
+  assert.doesNotMatch(incomplete.title,/[<>]/)
+})

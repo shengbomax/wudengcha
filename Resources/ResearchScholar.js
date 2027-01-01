@@ -15,8 +15,10 @@ const ResearchScholar=(()=>{
   const entities={amp:'&',quot:'"',apos:"'",nbsp:' ',lt:'<',gt:'>'}
   const text=(v,n=180)=>typeof v==='string'?Array.from(v.slice(0,n*4)
     .replace(controls,' ').replace(/[\ud800-\udfff]/gu,'�')
-    .replace(/<\/?(?:[\w-]+:)?[a-z][\w-]*(?:\s[^<>]*)?\/?\s*>/gi,'')
-    .replace(/&(amp|quot|apos|nbsp|lt|gt);/g,(_,key)=>entities[key])
+    .replace(/&(amp|quot|apos|nbsp|lt|gt);/gi,(_,key)=>entities[key.toLowerCase()])
+    // Plain text only. Keep a separator so removed markup never joins two fragments.
+    .replace(/<\/?(?:[\w-]+:)?[a-z][\w-]*(?:\s[^<>]*)?\/?\s*>/gi,' ')
+    .replace(/</g,'＜').replace(/>/g,'＞')
     .replace(/\s+/g,' ').trim()).slice(0,n).join(''):''
   const fold=v=>v.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()
   const sensitive=/(?:@|\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b|(?:[\da-f]{0,4}:){3,}|(?:^|\s)::[\da-f]{1,4}\b|(?:sk-|gh[pousr]_|github_pat_|AKIA)[a-z\d_-]{8,}|(?:api[_ -]?key|access[_ -]?token|password|secret|bearer|sessionid|密钥|密码)\s*[:= ]\s*\S+)/i

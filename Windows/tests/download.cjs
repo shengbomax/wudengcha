@@ -244,30 +244,33 @@ async function main(){
   await releaseFiles(root)
   const windows=packages.find(item=>item.platform==='windows')
   if(source==='release')await checkWindowsUpdate(root,windows)
-  if(source==='direct'){
-    stage='same-origin Windows direct link'
-    const direct=await fetch(home+'files/windows?v='+windows.hash.slice(0,12),{
-      redirect:'error',credentials:'omit',signal:AbortSignal.timeout(600000)
-    })
-    console.log('Website direct response',direct.status,direct.headers.get('content-length')||'stream',direct.headers.get('x-puer-delivery')||'')
-    check(direct.status===200&&direct.headers.get('content-disposition')?.includes(windows.name),'Invalid direct download')
-    const target=path.join(root,'direct-'+windows.name)
-    let received=0, progress=0
-    await pipeline(direct.body,async function* (stream){
-      for await(const chunk of stream){
-        received+=chunk.length
-        check(received<=windows.size,'Unexpected direct download size')
-        if(received>=progress){
-          console.log('Website direct bytes received',received)
-          progress+=32*1024*1024
-        }
-        yield chunk
+  if(source==='direct')await verifyDirect(root,windows)
+  else await verifyInstallInput(root,windows)
+}
+async function verifyDirect(root,windows){
+  stage='same-origin Windows direct link'
+  const direct=await fetch(home+'files/windows?v='+windows.hash.slice(0,12),{
+    redirect:'error',credentials:'omit',signal:AbortSignal.timeout(600000)
+  })
+  console.log('Website direct response',direct.status,direct.headers.get('content-length')||'stream',direct.headers.get('x-puer-delivery')||'')
+  check(direct.status===200&&direct.headers.get('content-disposition')?.includes(windows.name),'Invalid direct download')
+  const target=path.join(root,'direct-'+windows.name)
+  let received=0, progress=0
+  await pipeline(direct.body,async function* (stream){
+    for await(const chunk of stream){
+      received+=chunk.length
+      check(received<=windows.size,'Unexpected direct download size')
+      if(received>=progress){
+        console.log('Website direct bytes received',received)
+        progress+=32*1024*1024
       }
-    },fs.createWriteStream(target,{flags:'wx'}))
-    check(await verifyFile(target,windows),'Direct link bytes differ from release')
-    console.log('PASS full website link without JavaScript',windows.size,windows.hash)
-    return
-  }
+      yield chunk
+    }
+  },fs.createWriteStream(target,{flags:'wx'}))
+  check(await verifyFile(target,windows),'Direct link bytes differ from release')
+  console.log('PASS full website link without JavaScript',windows.size,windows.hash)
+}
+async function verifyInstallInput(root,windows){
   let installer=path.join(root,windows.name)
   if(source==='website'){
     stage='browser startup'

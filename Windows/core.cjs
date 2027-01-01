@@ -19,13 +19,19 @@ const mask = value => String(value)
   .replace(/(?:sk-|ghp_|github_pat_|AKIA)[A-Za-z0-9_-]{10,}/gi,hidden)
   .replace(/(?:api[_-]?key|access[_-]?token|password|secret|bearer)\s*[:= ]\s*\S+/gi,hidden)
 
+function validDomain(host){
+  if(host.length>253)return false
+  const parts=host.split('.')
+  if(parts.length<2||!/^[a-z]{2,63}$/i.test(parts.pop()))return false
+  return parts.every(label=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))
+}
 function publicUrl(value) {
   if (typeof value !== 'string' || value.length>4096 || /[\s\\\0-\x1f]/.test(value)) return null
   try {
     const u = new URL(value)
     const h = u.hostname
     if (u.protocol!=='https:' || u.port || u.username || u.password || isIP(h) ||
-        !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(h) ||
+        !validDomain(h) ||
         /(?:^|\.)(?:local|localhost|lan|internal|home|arpa|intranet|invalid|test|onion)$/i.test(h)) return null
     return u
   } catch {return null}

@@ -47,7 +47,8 @@ function replay(core,document,word,desk){
     assert(report.refs.length===e.distinct_report_source_ids&&p.sources.length===e.distinct_local_sources,'R02')
     assert(d.urls.every(url=>body['word/_rels/document.xml.rels'].includes(url)),'R02 local references')
     const prompt=core.prompt(core.prepare(p,p.quotes.map(x=>x.id),[]))
-    assert(!prompt.includes('example.org')&&!prompt.includes('article='),'R02 cloud URL')
+    const privateHosts=d.urls.map(value=>value.split('/')[2].toLowerCase())
+    assert(privateHosts.every(host=>!prompt.toLowerCase().includes(host))&&!prompt.includes('article='),'R02 cloud URL')
     for(const anchor of ['Source1','Source2','Claim1','Claim2'])assert(body['word/document.xml'].includes('w:anchor="'+anchor+'"'),'jump '+anchor)
   })
   check('R03',(d,e)=>{

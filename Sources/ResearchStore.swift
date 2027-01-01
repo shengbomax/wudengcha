@@ -1,5 +1,6 @@
 import Foundation
 import JavaScriptCore
+import CryptoKit
 import SQLite3
 
 /// Local project store. One transaction contains the full project. Keep the
@@ -101,9 +102,24 @@ final class ResearchStore {
 final class ResearchRuntime {
     let context:JSContext
     let handler:JSValue
-    static func script(_ name:String)throws->String {
-        guard let url=Bundle.main.url(forResource:name,withExtension:"js") else {throw AIError("缺少工作台资源，请重新安装。")}
-        return try String(contentsOf:url,encoding:.utf8)
+    // The shared phone table is a data file. Verify the exact bundled
+    // version, then use JSON.parse on the data portion only, never eval.
+    private func loadPhoneTable()throws {
+        let invalid=AIError("无法读取本机电话号段数据。")
+        guard let url=Bundle.main.url(forResource:"ResearchPhoneData",withExtension:"js") else {throw invalid}
+        let file=try FileHandle(forReadingFrom:url)
+        defer {try? file.close()}
+        guard let data=try file.read(upToCount:PuerScripts.phoneSize+1),
+              data.count==PuerScripts.phoneSize,
+              SHA256.hash(data:data).map({String(format:"%02x",$0)}).joined()==PuerScripts.phoneDigest,
+              let text=String(data:data,encoding:.utf8),
+              let start=text.range(of:"\nconst ResearchPhoneData=")?.upperBound,
+              let end=text[start...].firstIndex(of:"\n") else {throw invalid}
+        let payload=String(text[start..<end])
+        guard let table=context.objectForKeyedSubscript("JSON")?.invokeMethod("parse",withArguments:[payload]),
+              table.isObject,context.exception==nil else{context.exception=nil;throw invalid}
+        context.setObject(table,forKeyedSubscript:"ResearchPhoneData" as NSString)
+        guard context.exception==nil else{context.exception=nil;throw invalid}
     }
     static func encode(_ object:Any)throws->String {
         String(decoding:try JSONSerialization.data(withJSONObject:object,options:[.withoutEscapingSlashes,.fragmentsAllowed]),as:UTF8.self)
@@ -111,8 +127,8 @@ final class ResearchRuntime {
     init(url:URL=ResearchStore.location) throws {
         guard let js=JSContext() else {throw AIError("无法启动工作台。")}
         context=js
-        for name in ["ResearchCore","ResearchScholar","ResearchDiagnostic","ResearchPersonal","ResearchWord","ResearchDesk"]{
-            js.evaluateScript(try Self.script(name))
+        for script in PuerScripts.workspace {
+            js.evaluateScript(script)
             guard js.exception==nil else {throw AIError("工作台脚本载入失败。")}
         }
         let store=ResearchStore(url:url)
@@ -131,8 +147,7 @@ final class ResearchRuntime {
     private var phoneLoaded=false
     @discardableResult func call(_ op:String,_ data:[String:Any]=[:])throws->Any {
         if op=="personalPhone",!phoneLoaded {
-            context.evaluateScript(try Self.script("ResearchPhoneData"))
-            guard context.exception==nil else{context.exception=nil;throw AIError("无法读取本机电话号段数据。")}
+            try loadPhoneTable()
             phoneLoaded=true
         }
         let input=try Self.encode(["op":op,"data":data])
@@ -147,8 +162,8 @@ final class ResearchRuntime {
         try call("desktop",["action":action,"data":data])
     }
     @MainActor static let rules: JSContext? = {
-        guard let js=JSContext(), let source=try? script("ResearchCore") else{return nil}
-        js.evaluateScript(source)
+        guard let js=JSContext() else{return nil}
+        js.evaluateScript(PuerScripts.core)
         return js.exception==nil ? js:nil
     }()
     @MainActor static func ranked(_ hits:[WebHit],task:String,terms:[String],scope:String)->[WebHit] {

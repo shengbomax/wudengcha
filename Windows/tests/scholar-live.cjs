@@ -4,7 +4,6 @@
 // request addresses, headers, project content, exceptions or stack traces.
 const assert=require('node:assert/strict')
 const {randomUUID}=require('node:crypto')
-const {appendFileSync}=require('node:fs')
 const doi='10.7717/peerj.4375'
 const sources={crossref:'Crossref',alex:'OpenAlex'}
 const issues=new Map([
@@ -16,7 +15,6 @@ const issues=new Map([
 ])
 function report(message,level=''){
   console.log((level?'::'+level+'::':'')+message)
-  if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+message+'\n')
 }
 async function main(){
   assert.ok(process.platform==='win32'&&process.arch==='x64'&&process.env.GITHUB_ACTIONS==='true')

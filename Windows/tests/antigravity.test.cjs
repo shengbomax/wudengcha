@@ -110,3 +110,10 @@ test('Antigravity and Gemini API coexist, automatic analysis stays opt-in and pr
   assert.equal(replies.length,1)
   assert.doesNotMatch(JSON.stringify(replies),/private-note|fixture|example\.org/)
 })
+test('A changed tool location cannot receive the pending request',async()=>{
+  let calls=0,started=0
+  const client=new AntigravityClient(()=>++calls===1?process.execPath:null,()=>{started++})
+  await assert.rejects(client.generate('synthetic'),/安装位置/)
+  await assert.rejects(client.run(process.execPath,'unknown'),/安装位置/)
+  assert.equal(started,0)
+})

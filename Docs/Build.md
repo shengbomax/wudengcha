@@ -14,6 +14,8 @@
 
 ## Mac
 
+构建脚本和 Xcode 都会用系统 Python 3 运行 [BuildScripts.py](../Tools/BuildScripts.py)，把工作台和网页摘录脚本、界面翻译编入 Mac 程序。修改这些资源后请重新构建。电话号段文件会在本机验证完整性，并且只按 JSON 数据读取。
+
 需要 Xcode、macOS 14 以上系统，以及可运行 `node:sqlite` 的通用版 Node.js。正式打包使用 Node.js 26.15.0。先用 `lipo -archs "$(command -v node)"` 确认同时有 arm64 与 x86_64。Xcode 打开仓库根目录的 `普尔查.xcodeproj` 可以编译原生工作台。验证账号窗口与内置运行时，请在根目录使用下列命令。
 
 ```sh

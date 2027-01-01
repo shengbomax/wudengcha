@@ -27,16 +27,28 @@ for (const region of Object.keys(codes)) {
 
 const root=path.resolve(__dirname,'..')
 const read=(...parts)=>fs.readFileSync(path.join(root,...parts),'utf8')
-const dictionary={}
+function loadPublicConfig(){
+  if(process.env.PUER_PUBLIC_JSON)return JSON.parse(process.env.PUER_PUBLIC_JSON)
+  if(process.argv.includes('--public-stdin'))return JSON.parse(fs.readFileSync(0,'utf8'))
+  const file=path.join(root,'.build','public.json')
+  if(!process.env.PUER_PUBLIC_CONFIG||path.resolve(process.env.PUER_PUBLIC_CONFIG)!==file||
+     fs.realpathSync.native(file)!==file||!fs.lstatSync(file).isFile())throw Error('Use .build/public.json or --public-stdin')
+  return JSON.parse(fs.readFileSync(file,'utf8'))
+}
+const dictionary=new Map()
 for(const file of ['Account','Client','Study','Windows']){
   for(const row of read('Localization',file+'.pairs').split(/\r?\n/)){
     if(!row.trim()||row.startsWith('#'))continue
     const sep=row.indexOf('|')
-    if(sep>0)dictionary[row.slice(0,sep).replaceAll('\\n','\n')]=row.slice(sep+1).replaceAll('\\n','\n')
+    if(sep>0){
+      const key=row.slice(0,sep).replaceAll('\\n','\n')
+      if(['__proto__','prototype','constructor'].includes(key))throw Error('Invalid locale key')
+      dictionary.set(key,row.slice(sep+1).replaceAll('\\n','\n'))
+    }
   }
 }
 fs.writeFileSync(path.join(dest,'PuerLocale.js'),read('Localization','Localize.js')+
-  '('+JSON.stringify(dictionary)+',window.puerHost?.language==="en"?"en":"zh");\n')
+  '('+JSON.stringify(Object.fromEntries(dictionary))+',window.puerHost?.language==="en"?"en":"zh");\n')
 const inject=(html,src)=>html.replace('<script defer', '<script defer src="'+src+'"></script>\n<script defer')
 fs.writeFileSync(path.join(dest,'Research.html'),inject(read('Resources','Research.html'),'PuerLocale.js'))
 {
@@ -45,12 +57,13 @@ fs.writeFileSync(path.join(dest,'Research.html'),inject(read('Resources','Resear
   for(const file of ['Account.css','font.css','OFL.txt'])
     fs.copyFileSync(path.join(root,'Accounts','UI',file),path.join(account,file))
   fs.copyFileSync(path.join(dest,'Detective.png'),path.join(account,'Detective.png'))
+  fs.copyFileSync(path.join(dest,'ResearchMarkup.js'),path.join(account,'ResearchMarkup.js'))
   fs.copyFileSync(path.join(root,'Accounts','Cloud','Account.js'),path.join(account,'Account.js'))
   fs.writeFileSync(path.join(account,'Account.html'),inject(read('Accounts','UI','Account.html'),'../assets/PuerLocale.js'))
   for(const file of ['base','device','watch','receipts','cloud'])
     fs.copyFileSync(path.join(root,'Service',file+'.cjs'),path.join(service,file+'.cjs'))
-  const sandbox=process.argv.includes('--fixture-ui')||(!process.env.PUER_PUBLIC_JSON&&!process.env.PUER_PUBLIC_CONFIG)
-  const config=sandbox?require('../Tools/Fixture.cjs')():JSON.parse(process.env.PUER_PUBLIC_JSON||fs.readFileSync(process.env.PUER_PUBLIC_CONFIG,'utf8'))
+  const sandbox=process.argv.includes('--fixture-ui')||(!process.env.PUER_PUBLIC_JSON&&!process.env.PUER_PUBLIC_CONFIG&&!process.argv.includes('--public-stdin'))
+  const config=sandbox?require('../Tools/Fixture.cjs')():loadPublicConfig()
   if(!sandbox&&config.publicKey?.startsWith('fixture.'))throw Error('Cannot release a fixture')
   require('./service/cloud.cjs').gateway(config)
   fs.writeFileSync(path.join(service,'public.json'),JSON.stringify(config))

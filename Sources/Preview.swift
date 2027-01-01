@@ -47,8 +47,7 @@ final class PageReader: NSObject, ObservableObject, WKNavigationDelegate, WKUIDe
               gate.call(withArguments:[check])?.toBool()==true else {
             throw AIError("请等待公开结果载入。页面已跳转时，请返回原页重新选择。")
         }
-        let expression=try ResearchRuntime.script("ResearchCapture")
-        let result=try await web.callAsyncJavaScript("return ("+expression+")(mode)",arguments:["mode":mode],in:nil,contentWorld:.defaultClient)
+        let result=try await web.callAsyncJavaScript(PuerScripts.capture,arguments:["mode":mode],in:nil,contentWorld:.defaultClient)
         guard var value=result as? [String:Any],let current=web.url?.absoluteString else {throw AIError("无法读取原文，请重新选取。")}
         if let problem=value["error"] as? String {throw AIError(problem)}
         guard navigationID==nav,check["current"] as? String==current else{throw AIError("页面已变化，请重新选取。")}

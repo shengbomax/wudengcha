@@ -84,7 +84,8 @@ jobs:
         run: |
           $driver = Join-Path $env:RUNNER_TEMP 'puer-driver'
           New-Item -ItemType Directory -Path $driver | Out-Null
-          npm install --prefix $driver --no-save --no-audit --no-fund --ignore-scripts --package-lock=false playwright-core@1.62.1
+          Copy-Item -LiteralPath '..\.github\browser\package.json', '..\.github\browser\package-lock.json' -Destination $driver
+          npm ci --prefix $driver --no-audit --no-fund --ignore-scripts
           if ($LASTEXITCODE -ne 0) { throw 'Browser driver installation failed' }
           "NODE_PATH=$(Join-Path $driver 'node_modules')" >> $env:GITHUB_ENV
       - name: Check the release manifest and public downloads without credentials
@@ -134,7 +135,8 @@ jobs:
         run: |
           $driver = Join-Path $env:RUNNER_TEMP 'puer-driver'
           New-Item -ItemType Directory -Path $driver | Out-Null
-          npm install --prefix $driver --no-save --no-audit --no-fund --ignore-scripts --package-lock=false playwright-core@1.62.1
+          Copy-Item -LiteralPath '..\.github\browser\package.json', '..\.github\browser\package-lock.json' -Destination $driver
+          npm ci --prefix $driver --no-audit --no-fund --ignore-scripts
           if ($LASTEXITCODE -ne 0) { throw 'Browser driver installation failed' }
           "NODE_PATH=$(Join-Path $driver 'node_modules')" >> $env:GITHUB_ENV
       - name: 实际点击其他 Windows 和 Linux 安装包并核对完整摘要

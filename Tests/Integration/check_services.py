@@ -1,6 +1,7 @@
 """Exercise the native connectors with synthetic inputs on macOS loopback only."""
 from pathlib import Path
 import os
+import runpy
 import hashlib
 import plistlib
 import json
@@ -33,19 +34,68 @@ class Fixture(BaseHTTPRequestHandler):
             self.respond([{'entity_type':'OTHER','start':0,'end':9}])
         else:self.respond({},503)
 
+def verified_probe(args):
+    # Choose the probe from a closed set. Each file is an operand for this
+    # locally built QA binary. Never forward arbitrary arguments or options.
+    if not args:
+        return None
+    mode = args[0]
+    for flag in ('--search-matrix', '--retest-public', '--scholar-public'):
+        if mode == flag and len(args) == 1:
+            return [flag], 1500
+
+    def readable(value, extension):
+        p = Path(value)
+        if p.is_symlink() or p.suffix.lower() != extension:
+            raise SystemExit('Unexpected verification input')
+        p = p.resolve(strict=True)
+        if not (p.is_dir() if extension == '.app' else p.is_file()):
+            raise SystemExit('Unexpected verification input type')
+        return str(p)
+
+    def output(value):
+        dest = Path(value)
+        if dest.is_symlink() or '..' in dest.parts:
+            raise SystemExit('Expected a local test folder')
+        dest = dest.resolve()
+        if not dest.name or (dest.exists() and (not dest.is_dir() or dest.stat().st_uid != os.getuid())):
+            raise SystemExit('Expected an owned test folder')
+        return str(dest)
+
+    for flag in ('--google-once', '--public-pages'):
+        if mode == flag and len(args) == 2:
+            return [flag, output(args[1])], 170
+    if mode == '--research' and len(args) in (2, 3):
+        values = ['--research', output(args[1])]
+        if len(args) == 3:
+            values.append(readable(args[2], '.json'))
+        return values, 100
+    for flag, timeout in (('--package', 300), ('--published', 900)):
+        if mode == flag and len(args) == 3:
+            return [flag, readable(args[1], '.app'), readable(args[2], '.dmg')], timeout
+    raise SystemExit('Unexpected verification mode or argument count')
+
 def main():
     root = Path(__file__).resolve().parents[2]
     os.chdir(root)
     build = root / ".build"
     build.mkdir(exist_ok=True)
+    if build.resolve()!=build or not build.is_dir() or build.stat().st_uid!=os.getuid():
+        raise RuntimeError("Expected a local build directory")
+    if any(len(a)>8192 or any(c in a for c in ("\r","\n","\0")) for a in sys.argv[1:]):
+        raise SystemExit("Invalid verification argument")
+    probe = verified_probe(sys.argv[1:])
     with tempfile.TemporaryDirectory(dir=build) as tmp:
         work = Path(tmp)
         # Reuse the same app sources, with just the GUI entry point replaced by the probe.
+        generated = work / "PuerScripts.swift"
+        generate = runpy.run_path(str(root / 'Tools/BuildScripts.py'))['generate']
+        generated.write_text(generate(), encoding='utf-8')
         desk = work / "TestDesk.swift"
         desk.write_text(Path("Sources/Desk.swift").read_text().replace("\n@main\n", "\n"))
         sources = [str(p) for p in sorted(Path("Sources").glob("*.swift")) if p.name != "Desk.swift"]
         sources.extend(str(p) for p in sorted(Path("Tests").glob("*.swift")))
-        sources.extend([str(desk), "Tests/Integration/Services.swift", "Tests/Integration/Welcome.swift", "Tests/Integration/Upgrade.swift", "Tests/Integration/Research.swift", "Tests/Integration/Bench.swift", "Tests/Integration/Live.swift"])
+        sources.extend([str(generated), str(desk), "Tests/Integration/Services.swift", "Tests/Integration/Welcome.swift", "Tests/Integration/Upgrade.swift", "Tests/Integration/Research.swift", "Tests/Integration/Bench.swift", "Tests/Integration/Live.swift"])
         app = work / "QA.app"
         binary = app / "Contents/MacOS/QA"
         binary.parent.mkdir(parents=True)
@@ -53,22 +103,14 @@ def main():
         info.update(CFBundleIdentifier="app.wudengcha.mac.qa", CFBundleExecutable="QA",
                     CFBundleName="QA", CFBundleDisplayName="QA")
         (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
-        subprocess.run(["ditto","Resources",str(app / "Contents/Resources")],check=True)
-        subprocess.run(["ditto","Tools/Artwork/Detective.png",str(app / "Contents/Resources/Detective.png")],check=True)
-        subprocess.run(["swiftc","-swift-version","5","-module-cache-path",str(build / ("modules-"+hashlib.sha256(os.fsencode(root)).hexdigest()[:12])),
+        subprocess.run(["/usr/bin/ditto","Resources",str(app / "Contents/Resources")],check=True)
+        subprocess.run(["/usr/bin/ditto","Tools/Artwork/Detective.png",str(app / "Contents/Resources/Detective.png")],check=True)
+        subprocess.run(["/usr/bin/swiftc","-swift-version","5","-module-cache-path",str(build / ("modules-"+hashlib.sha256(os.fsencode(root)).hexdigest()[:12])),
                         "-target",os.uname().machine+"-apple-macos14.0","-parse-as-library",*sources,"-o",str(binary)],check=True)
-        subprocess.run(["codesign","--force","--sign","-",str(app)],check=True)
-        if len(sys.argv)==2 and sys.argv[1] in ('--search-matrix','--retest-public','--scholar-public'):
-            subprocess.run([str(binary),sys.argv[1]],check=True,timeout=1500)
-            return
-        if len(sys.argv)==3 and sys.argv[1] in ('--google-once','--public-pages'):
-            subprocess.run([str(binary),*sys.argv[1:]],check=True,timeout=170)
-            return
-        if len(sys.argv)>=3 and sys.argv[1]=='--research':
-            subprocess.run([str(binary),*sys.argv[1:]],check=True,timeout=100)
-            return
-        if len(sys.argv)==4 and sys.argv[1] in ('--package','--published'):
-            subprocess.run([str(binary),*sys.argv[1:]],check=True,timeout=900 if sys.argv[1]=="--published" else 300)
+        subprocess.run(["/usr/bin/codesign","--force","--sign","-",str(app)],check=True)
+        if probe is not None:
+            operands, timeout = probe
+            subprocess.run([str(binary), *operands], check=True, timeout=timeout)
             return
         subprocess.run([str(binary),"--welcome"],check=True,timeout=16)
         with ThreadingHTTPServer(("127.0.0.1",0),Fixture) as server:

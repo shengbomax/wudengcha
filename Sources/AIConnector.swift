@@ -82,19 +82,19 @@ enum AntigravityCLI {
     }
     static func answer(_ bytes:Data) throws -> String {
         let invalid=AIError("Antigravity CLI 没有返回完整的单次回复。请更新 agy 并检查登录状态。")
-        var final:String?
+        var finalText:String?
         for line in bytes.split(separator:10) {
             guard let event=(try? JSONSerialization.jsonObject(with:Data(line))) as? [String:Any],
                   let kind=event["event"] as? String else {throw invalid}
             guard kind=="result" else {continue}
-            guard final==nil,let result=event["result"] as? [String:Any],
+            guard finalText==nil,let result=event["result"] as? [String:Any],
                   result["status"] as? String == "SUCCESS",
                   let text=result["response"] as? String,
                   !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else {throw invalid}
-            final=text
+            finalText=text
         }
-        guard let final else {throw invalid}
-        return final
+        guard let finalText else {throw invalid}
+        return finalText
     }
     // The CLI reads proxy environment variables. Forward the Mac's enabled local
     // HTTPS proxy only, without inheriting arbitrary shell variables or secrets.
