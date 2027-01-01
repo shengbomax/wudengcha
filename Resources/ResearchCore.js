@@ -22,12 +22,18 @@ const ResearchCore = (() => {
   const exactRepo=/^https:\/\/github\.com\/([a-z0-9-]{1,39})\/([a-z0-9._-]{1,100})\/?$/i
   const work=/^https:\/\/openalex\.org\/W[1-9][0-9]{0,19}$/
   const doi=/^https:\/\/doi\.org\/10\.\d{4,9}\/[-._;()/:+a-z\d]{1,285}$/i
+  function validDomain(host){
+    if(host.length>253)return false
+    const parts=host.split('.')
+    if(parts.length<2||!/^[a-z]{2,63}$/i.test(parts.pop()))return false
+    return parts.every(label=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))
+  }
   function cleanLink(raw){
     if(typeof raw!=='string'||raw.length>3000||/[\s\\\x00-\x1f<>"\u202a-\u202e]/.test(raw))return ''
     const hit=raw.match(/^https:\/\/([a-z0-9.-]+)(?::443)?(\/[^?#]*)?(?:\?([^#]*))?(?:#.*)?$/i)
     if(!hit)return ''
     const host=hit[1].toLowerCase()
-    if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)||/\.(local|localhost|lan|home|onion|internal|test|invalid|intranet|arpa)$/.test(host))return ''
+    if(!validDomain(host)||/\.(local|localhost|lan|home|onion|internal|test|invalid|intranet|arpa)$/.test(host))return ''
     const path=hit[2]||'/',query=[]
     try{
       if(/(?:^|\/)\.{1,2}(?:\/|$)|[\x00-\x1f\\]/.test(decodeURIComponent(path)))return ''

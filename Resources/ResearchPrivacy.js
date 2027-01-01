@@ -69,7 +69,11 @@ const ResearchPrivacy=(()=>{
       add('phone','+'+input.code+' •••• '+digitString(phone).slice(-2),match)
     }
     if(email){
-      safe(email.length<=254&&/^[\w%+-]+(?:\.[\w%+-]+)*@(?:[a-z\d-]+\.)+[a-z]{2,63}$/i.test(email),
+      const pieces=email.length<=254?email.split('@'):[]
+      const labels=pieces.length===2?pieces[1].split('.'):[]
+      safe(labels.length>=2&&/^[a-z]{2,63}$/i.test(labels.pop())&&
+        labels.every(label=>/^[a-z\d-]{1,63}$/i.test(label))&&
+        pieces[0].split('.').every(word=>/^[\w%+-]+$/.test(word)),
         '请输入完整邮箱地址，如 name@example.org。')
       const value=email.toLowerCase()
       add('email',email[0]+'•••@•••',text=>containsToken(text.toLowerCase(),value,/[\w%+@.-]/))
@@ -258,7 +262,7 @@ const ResearchPrivacy=(()=>{
     const host=document.createElement('section')
     const count=project.sources.length
     host.className='privacyDesk'
-    host.innerHTML=`<div class="titlebar">
+    PuerMarkup.render(host,`<div class="titlebar">
       <div><h1>本机资料自查</h1>
       <p class="caption">在本机核对自己的信息出现在哪些资料里。</p></div>
       <div class="actions">
@@ -329,7 +333,7 @@ const ResearchPrivacy=(()=>{
           <div id="accountRows"></div><div class="between" id="accountNav"></div>
         </section>
       </div>
-    </div>`
+    </div>`)
     root.replaceChildren(host)
     const by=id=>host.querySelector('#privacy'+id)
     const consent=by('Consent'),scope=by('UseProject'),fields=by('Fields'),run=by('Run'),clear=by('Clear')
@@ -355,7 +359,7 @@ const ResearchPrivacy=(()=>{
     function showFile(){
       run.disabled=!consent.checked||session.busy
       remove.hidden=!session.loaded&&!session.busy
-      pick.innerHTML=icon('files')+(remove.hidden?'选择文件':'更换文件')
+      PuerMarkup.render(pick,icon('files')+(remove.hidden?'选择文件':'更换文件'))
       status.textContent=session.busy?'正在本机读取…':session.loaded?'已选 1 份文件 · 按物理行核对':fileHint
     }
     function dropFile(){
@@ -401,7 +405,7 @@ const ResearchPrivacy=(()=>{
     function shield(active){
       fields.classList.toggle('privacyShield',active)
       reveal.setAttribute('aria-pressed',String(!active))
-      reveal.innerHTML=icon('eye')+(active?'显示输入':'遮盖输入')
+      PuerMarkup.render(reveal,icon('eye')+(active?'显示输入':'遮盖输入'))
     }
     reveal.onclick=()=>shield(!fields.classList.contains('privacyShield'))
     function invalidate(){
@@ -441,7 +445,7 @@ const ResearchPrivacy=(()=>{
           phone:by('Phone').value,email:by('Email').value,username:by('Username').value,
           ip:by('IP').value,paste:by('Paste').value
         },project)
-        result.innerHTML=(previous?changes(previous,data):'')+report(data)
+        PuerMarkup.render(result,(previous?changes(previous,data):'')+report(data))
         if(data.file&&!data.pasted&&!scope.checked){
           baseline=counts(data)
           const compare=document.createElement('button')
@@ -477,7 +481,7 @@ const ResearchPrivacy=(()=>{
     revoke()
     function updateRegions(){
       const region=by('Country'),selected=region.value
-      region.innerHTML=countryList(codes)
+      PuerMarkup.render(region,countryList(codes))
       region.value=selected
     }
     if(window.PuerLocale)document.addEventListener('puerLanguageChanged',updateRegions)

@@ -12,7 +12,7 @@ const ResearchIdentity=(()=>{
   }
   function mount(host,codes,provider,record=false,online=false){
     host.className='identityDesk'
-    host.innerHTML=`
+    PuerMarkup.render(host,`
       <section class="titlebar"><h1>个人隐私查询</h1><button id="piClear" class="subtle" disabled>清空并撤回同意</button></section>
       <section class="piNotice" aria-labelledby="piNoticeTitle">
         <h2 id="piNoticeTitle">免责声明</h2>
@@ -61,12 +61,12 @@ const ResearchIdentity=(()=>{
           </section>
           <div id="piBody"></div>
         </section>
-      </div>`
+      </div>`)
     const el=k=>host.querySelector('#pi'+k)
     const consent=el('Consent'),phone=el('Phone'),region=el('Region'),fields=el('Fields')
     function updateRegions(){
       const selected=region.value
-      region.innerHTML=regions(codes)
+      PuerMarkup.render(region,regions(codes))
       region.value=selected
     }
     if (window.PuerLocale) document.addEventListener('puerLanguageChanged',updateRegions)
@@ -88,7 +88,7 @@ const ResearchIdentity=(()=>{
       const reveal=el('Reveal')
       if(reveal)reveal.disabled=!!working||!!preview
       const content=phone.value.trim()?'查询手机号和我的 IP':'查询我的 IP 并分析'
-      el('Run').innerHTML=icon('search')+content
+      PuerMarkup.render(el('Run'),icon('search')+content)
       el('ShowPhone').textContent=visible?'遮盖号码':'显示号码'
       el('ShowPhone').setAttribute('aria-pressed',String(visible))
       phone.classList.toggle('piMasked',!visible)
@@ -104,20 +104,20 @@ const ResearchIdentity=(()=>{
       el('ReportTitle').textContent=results?'个人隐私查询报告':'查询结果'
       if(data?.num&&data?.net)container.parentElement.scrollTop=0
       if(!results){
-        container.innerHTML=`<div class="piEmpty">
+        PuerMarkup.render(container,`<div class="piEmpty">
           <p>在这里查看自己的网络和电话信息。</p>
           <dl><dt>公网 IP</dt><dd>自动获取出口地址，接着分析网络归属。</dd>
           <dt>电话号段</dt><dd>离线核对号码类型、参考地区、初始运营商和时区。</dd>
           <dt>隐私报告</dt><dd>两项查询完成后，可预览脱敏摘要，再决定是否使用 AI。</dd></dl>
-          <p class="caption">${online?'离开后清空临时结果，云端保留脱敏备案。':record?'离开页面后将清空临时结果，保留本机脱敏备案。':provider?'本次内容不写入研究项目和检索记录。离开后自动清空。':'如需 AI 报告，建议先返回首页接入 AI。未接入也能查询并导出本机报告。'}</p></div>`
+          <p class="caption">${online?'离开后清空临时结果，云端保留脱敏备案。':record?'离开页面后将清空临时结果，保留本机脱敏备案。':provider?'本次内容不写入研究项目和检索记录。离开后自动清空。':'如需 AI 报告，建议先返回首页接入 AI。未接入也能查询并导出本机报告。'}</p></div>`)
         lock();return
       }
       const canAI=data.net&&data.num&&!phoneDirty
-      container.innerHTML=`<p class="piLegal"><strong>免责声明</strong>　${e(report.notice)}</p>
+      PuerMarkup.render(container,`<p class="piLegal"><strong>免责声明</strong>　${e(report.notice)}</p>
         <div class="piSource">${report.provider?'AI 辅助 · '+e(report.provider):'本机整理 · 未发送给 AI'}</div>`+
         sections(report.details)+
         (report.advice.length?'<div id="piAdvice"><h2>AI 分析与建议</h2><p class="caption">根据脱敏摘要生成，请对照上方结果核实。</p>'+sections(report.advice)+'</div>':'')+
-        '<section class="piSection"><h3>个人复查清单</h3><ul>'+report.tips.map(t=>'<li>'+e(t)+'</li>').join('')+'</ul></section>'
+        '<section class="piSection"><h3>个人复查清单</h3><ul>'+report.tips.map(t=>'<li>'+e(t)+'</li>').join('')+'</ul></section>')
       if(data.exit){
         const item=container.querySelector('h3')
         const toggle=document.createElement('button')

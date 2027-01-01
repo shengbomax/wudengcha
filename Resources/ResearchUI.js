@@ -70,8 +70,8 @@ function modal(name,body,buttons='',wide=false){
   document.body.append($('message'))
   $('message').hidden=true
   box.className=wide?'wide':''
-  box.innerHTML=`<div class="dialogBar"><h2 id="dialogTitle">${e(name)}</h2><button data-do="close" aria-label="关闭" class="subtle">${icon('close')}</button></div>
-    <div class="stack dialogBody">${body}</div>${buttons?'<div class="dialogFoot actions end">'+buttons+'</div>':''}`
+  PuerMarkup.render(box,`<div class="dialogBar"><h2 id="dialogTitle">${e(name)}</h2><button data-do="close" aria-label="关闭" class="subtle">${icon('close')}</button></div>
+    <div class="stack dialogBody">${body}</div>${buttons?'<div class="dialogFoot actions end">'+buttons+'</div>':''}`)
   if(!box.open)box.showModal()
   box.scrollTop=0
 }
@@ -106,7 +106,7 @@ function navigation(){
   const pages=privateView?{identity:'手机与 IP',privacy:'本机资料自查'}:names
   document.querySelector('header .section').textContent=privateView?'个人隐私查询':'研究工作台'
   $('tabs').setAttribute('aria-label',privateView?'个人隐私查询':'研究项目')
-  $('tabs').innerHTML=Object.entries(pages).map(([id,label])=>`<button data-do="tab" data-id="${id}" class="${tab===id?'on':''}" aria-pressed="${tab===id}">${label}${Array.isArray(p[id])?'<span class="count">'+(id==='subscriptions'&&vm.summary.alerts?'● '+vm.summary.alerts:p[id].length)+'</span>':''}</button>`).join('')
+  PuerMarkup.render($('tabs'),Object.entries(pages).map(([id,label])=>`<button data-do="tab" data-id="${id}" class="${tab===id?'on':''}" aria-pressed="${tab===id}">${label}${Array.isArray(p[id])?'<span class="count">'+(id==='subscriptions'&&vm.summary.alerts?'● '+vm.summary.alerts:p[id].length)+'</span>':''}</button>`).join(''))
 }
 function teardown(){
   cleanup?.()
@@ -119,34 +119,40 @@ function render(){
   main.replaceChildren()
   if(tab==='identity'){
     $('connection').textContent=vm.provider?'已选择 '+vm.provider:'未接入 AI'
-    $('footer').innerHTML='<span>'+(vm.recordLookups?'离开后清空临时结果，保留脱敏备案':'离开本页会清空查询和报告')+'</span><span>流程参考 GhostTrack · 仅限本人</span>'
+    PuerMarkup.render($('footer'),'<span>'+(vm.recordLookups?'离开后清空临时结果，保留脱敏备案':'离开本页会清空查询和报告')+'</span><span>流程参考 GhostTrack · 仅限本人</span>')
     cleanup=ResearchIdentity.mount(main,vm.codes,vm.provider||'',vm.recordLookups===true,vm.cloudAccounts===true)
     return
   }
   if(tab==='privacy'){
     $('connection').textContent='仅本机'
-    $('footer').innerHTML='<span>离开本页会清空本次自查信息</span><span><span>当前项目</span>　'+projectLabel(p)+'</span>'
+    PuerMarkup.render($('footer'),'<span>离开本页会清空本次自查信息</span><span><span>当前项目</span>　'+projectLabel(p)+'</span>')
     cleanup=ResearchPrivacy.mount(main,p,vm.codes,vm.directory)
     return
   }
   if(tab==='scholar'){
     $('connection').textContent='公开索引'
-    $('footer').innerHTML='<span>书目仅供回查，双源收录不代表两份独立证据。</span><span class="truncate">'+projectLabel(p)+'<span>'+(p.id?' · 添加后自动保存':' · 添加后请到资料页保存')+'</span></span>'
+    PuerMarkup.render($('footer'),'<span>书目仅供回查，双源收录不代表两份独立证据。</span><span class="truncate">'+projectLabel(p)+'<span>'+(p.id?' · 添加后自动保存':' · 添加后请到资料页保存')+'</span></span>')
     cleanup=ResearchLiterature.mount(main,async()=>{
       await loadState()
       if(tab==='scholar')navigation()
     })
     return
   }
-  const view=({sources:sourcesView,relations:relationsView,claims:claimsView,subscriptions:watchesView})[tab]()
-  $('main').innerHTML=`<section class="titlebar">
+  let view
+  switch(tab){
+    case 'relations':view=relationsView();break
+    case 'claims':view=claimsView();break
+    case 'subscriptions':view=watchesView();break
+    default:tab='sources';view=sourcesView()
+  }
+  PuerMarkup.render($('main'),`<section class="titlebar">
     <div class="fill"><div class="row"><h1 class="truncate" ${p.id?'translate="no"':''} title="${e(p.objective||p.name)}">${projectLabel(p)}</h1>${btn('name',p.id?'编辑':'保存为项目','inline small','','save')}</div>
     <div class="stats"><span>${p.sources.length} 份资料</span>·<span>${p.quotes.length} 个选段</span>·<b>${vm.summary.confirmed} 条可采用</b>·<span>${vm.summary.pending} 条待处理</span></div></div>
     <div class="actions">${btn('manage','项目库','','','files')}${btn('batch',picked.size?'选段分析 '+picked.size:'选段分析','','','spark')}${btn('report','预览报告','gold','','file')}</div>
     </section>
-    <div class="workspace"><aside>${view[0]}</aside><section><div class="panel">${view[1]}</div></section><section><div class="panel">${view[2]}</div></section></div>`
-  $('footer').innerHTML=`<div class="row">${icon(p.id?'save':'clock')} ${p.id?'已保存在本机':'临时研究，退出前请保存'}<span class="sep"></span>${btn('connections','来源状态','inline')}${btn('rounds','检索记录 '+p.rounds.length,'inline')}${btn('history','历史报告 '+p.reports.length,'inline')}</div>
-  <div class="row">${p.objective?'<span translate="no" class="truncate">'+e(p.objective.slice(0,44))+'</span>':''}${btn('library','查找与复用','inline','','search')}</div>`
+    <div class="workspace"><aside>${view[0]}</aside><section><div class="panel">${view[1]}</div></section><section><div class="panel">${view[2]}</div></section></div>`)
+  PuerMarkup.render($('footer'),`<div class="row">${icon(p.id?'save':'clock')} ${p.id?'已保存在本机':'临时研究，退出前请保存'}<span class="sep"></span>${btn('connections','来源状态','inline')}${btn('rounds','检索记录 '+p.rounds.length,'inline')}${btn('history','历史报告 '+p.reports.length,'inline')}</div>
+  <div class="row">${p.objective?'<span translate="no" class="truncate">'+e(p.objective.slice(0,44))+'</span>':''}${btn('library','查找与复用','inline','','search')}</div>`)
   if($('narrow'))$('narrow').oninput=()=>{let term=val('narrow').toLowerCase();all('.list .item').forEach(el=>{el.hidden=!el.textContent.toLowerCase().includes(term)})}
   $('main').querySelector('.active')?.scrollIntoView({block:'nearest'})
 }
@@ -325,7 +331,7 @@ function captureDialog(){
       if(!end||end===start)return
       try{
         const q=await call('extract',{start,end})
-        if(n===token&&$('selectedText'))$('selectedText').innerHTML=quoteBody(q)
+        if(n===token&&$('selectedText'))PuerMarkup.render($('selectedText'),quoteBody(q))
       }catch(err){if($('selectedText'))$('selectedText').textContent=err.message}
     }
     $('textSource').onselect=update
@@ -394,8 +400,8 @@ async function libraryDialog(){
 async function searchLibrary(){
   const rows=await call('library',{keyword:val('keyword'),org:val('org'),state:val('reviewFilter'),project:val('projectFilter'),site:val('site'),date:val('foundDate')})
   if(!$('matches'))return
-  $('matches').innerHTML=rows.map(r=>`<div class="entry between"><div class="fill"><b translate="no">${e(r.title)}</b><div class="caption">${e(r.name)} · ${r.excerpts} 个选段 · ${e(r.review)}</div><small>${e(r.url)}</small></div>
-    ${r.project===p.id?btn('source','查看','',r.id):btn('reuse','复用到当前项目','gold',r.project+'/'+r.id)}</div>`).join('')||'<p class="muted">没有符合条件的已保存资料。</p>'
+  PuerMarkup.render($('matches'),rows.map(r=>`<div class="entry between"><div class="fill"><b translate="no">${e(r.title)}</b><div class="caption">${e(r.name)} · ${r.excerpts} 个选段 · ${e(r.review)}</div><small>${e(r.url)}</small></div>
+    ${r.project===p.id?btn('source','查看','',r.id):btn('reuse','复用到当前项目','gold',r.project+'/'+r.id)}</div>`).join('')||'<p class="muted">没有符合条件的已保存资料。</p>')
 }
 function importDialog(result){
   if(!result)return
@@ -429,7 +435,10 @@ async function execute(action,id){
   }
   switch(action){
     case 'connections':if(tab!=='privacy')ResearchDiagnostic.open();return
-    case 'tab':if(id===tab)return;return go(id)
+    case 'tab':
+      if(id===tab||typeof id!=='string')return
+      if(vm.route==='identity'?!['identity','privacy'].includes(id):!Object.hasOwn(names,id))return
+      return go(id)
     case 'choose':return go(tab,id)
     case 'goClaim':return go('claims',id)
     case 'source':return go('sources',id)

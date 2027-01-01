@@ -136,7 +136,6 @@ import JavaScriptCore
     let browser=WKWebView(frame:window.contentView!.bounds)
     window.contentView=browser;window.orderFrontRegardless()
     defer {window.orderOut(nil)}
-    let expression=try ResearchRuntime.script("ResearchCapture")
     for n in 1...20{
         let words=n%2==1 ? "发布说明 \(n) 仍处于预览阶段。":"Release \(n) is a preview."
         let code=n%4==0 ? "<pre><code>swift build -c release</code></pre>":""
@@ -146,10 +145,10 @@ import JavaScriptCore
             try await Task.sleep(for:.milliseconds(20))
             if !browser.isLoading,let v=try? await browser.evaluateJavaScript("document.getElementById('fact')?.innerText") as? String,v==words{break}
         }
-        let result=try await browser.callAsyncJavaScript("return ("+expression+")('body')",arguments:[:],in:nil,contentWorld:.defaultClient) as? [String:Any]
+        let result=try await browser.callAsyncJavaScript(PuerScripts.capture,arguments:["mode":"body"],in:nil,contentWorld:.defaultClient) as? [String:Any]
         guard let text=result?["text"] as? String,text.contains(words),!text.contains("Menu noise"),code.isEmpty || text.contains("swift build") else{throw AIError("正文提取异常 \(n)")}
         _=try await browser.evaluateJavaScript("var r=document.createRange(); r.selectNodeContents(document.querySelector('#fact'));getSelection().removeAllRanges();getSelection().addRange(r);true")
-        let selected=try await browser.callAsyncJavaScript("return ("+expression+")('selection')",arguments:[:],in:nil,contentWorld:.defaultClient) as? [String:Any]
+        let selected=try await browser.callAsyncJavaScript(PuerScripts.capture,arguments:["mode":"selection"],in:nil,contentWorld:.defaultClient) as? [String:Any]
         guard let block=selected?["selection"] as? [String:Any],block["exact"] as? String==words else{throw AIError("选区提取失败 \(n)")}
         let read=try ResearchProbe.text(html)
         guard read.contains(words),!read.contains("Menu noise") else{throw AIError("订阅正文回放失败")}

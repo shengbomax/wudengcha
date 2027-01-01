@@ -37,7 +37,12 @@ objects = plistlib.loads(project.read_bytes())['objects']
 phase, = [o for o in objects.values() if o['isa']=='PBXSourcesBuildPhase']
 compiled = [objects[objects[key]['fileRef']]['path'] for key in phase['files']]
 sources = [p.name for folder in ('Sources','Tests') for p in (root/folder).glob('*.swift')]
-require(sorted(compiled) == sorted(sources), 'Xcode source membership')
+import runpy
+compiler=runpy.run_path(str(root/'Tools/BuildScripts.py'))
+build, = [o for o in objects.values() if o['isa']=='PBXShellScriptBuildPhase']
+require(build['inputPaths']==['$(SRCROOT)/'+f for f in ['Tools/BuildScripts.py']+compiler['INPUTS']], 'compiled script inputs')
+require(build['outputPaths']==['$(DERIVED_FILE_DIR)/PuerScripts.swift'] and 'enum PuerScripts' in compiler['generate'](), 'compiled script output')
+require(sorted(compiled) == sorted(sources+['PuerScripts.swift']), 'Xcode source membership')
 for f in ('README.md','Docs/Account.md','Docs/Build.md','Docs/Validation.md','Linux/README.md'):
     require(version in read(f).splitlines()[0], 'document headline ' + f)
 for f in [root/'README.md',*(root/'Docs').glob('*.md'),root/'Linux/README.md']:
@@ -71,8 +76,17 @@ for name, targets in [('win-repack-check',[]),('mac-desktop',['mac']),('windows'
         require(files[key]['sha256'] in body, f+' digest '+key)
     require(not re.search(r'Puer-(?!'+re.escape(version)+r'-)\d+\.\d+',body), f+' stale release')
 require('CFBundleExecutable' in read('.github/workflows/mac-desktop.yml'), 'Mac executable metadata')
+# Review only a checked-out client using a system installation of Git.
+def git_tool():
+    if os.name=='nt':
+        for name in (r'C:\Program Files\Git\cmd\git.exe', r'C:\Program Files (x86)\Git\cmd\git.exe'):
+            if Path(name).is_file(): return name
+        raise SystemExit('Git for Windows required in Program Files')
+    for name in ('/usr/bin/git','/opt/homebrew/bin/git','/usr/local/bin/git'):
+        if Path(name).is_file(): return name
+    raise SystemExit('Git is required')
 if (root/'.git').exists():
-    tracked = subprocess.check_output(['git','ls-files','-z'],cwd=root).decode().split('\0')
+    tracked = subprocess.check_output([git_tool(),'ls-files','-z'],cwd=root).decode().split('\0')
     for name in filter(None,tracked):
         require(not re.search(r'(^|/)(?:admin|cloud/migrations|\.env[^/]*|node_modules|public\.json|xcuserdata|dist)(/|$)|\.(?:sql|db|sqlite|pem|p12|key|exe|dmg|deb|rpm)$', name, re.I), 'private or generated file '+name)
 print('PASS Puer',version,'·',len(files),'downloads ·',len(compiled),'Swift files · project, documentation and workflows')
@@ -105,16 +119,40 @@ require("packageName('"+version+"',host)" in read('Windows/platform.cjs'),'updat
 tracked_workflows = {p.relative_to(root).as_posix() for p in (root/'.github/workflows').iterdir()
                      if p.suffix.lower() in ('.yml','.yaml')}
 require(tracked_workflows == set(workflow_names), 'review workflow coverage')
+require('uses: $/.github/workflows/verify-download.yml' in read('.github/workflows/windows.yml'), 'same-commit workflow')
+driver=json.loads(read('.github/browser/package.json'))
+lock=json.loads(read('.github/browser/package-lock.json'))['packages']
+require(driver.get('private') is True and set(lock)=={'','node_modules/playwright-core'}, 'isolated browser driver')
+package=lock['node_modules/playwright-core']
+pin=package['version']
+require(re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+',pin) and
+        lock['']['dependencies']==driver['dependencies']=={'playwright-core':pin} and
+        package['resolved']=='https://registry.npmjs.org/playwright-core/-/playwright-core-'+pin+'.tgz' and
+        re.fullmatch(r'sha512-[A-Za-z0-9+/]{86}==',package['integrity']), 'pinned browser driver integrity')
+require(read('.github/workflows/verify-download.yml').count('npm ci --prefix $driver --no-audit --no-fund --ignore-scripts')==2,
+        'reproducible browser installation')
 require('[[ "$executable" == "普尔查" ]]' in mac_check,'Mac executable name')
-import runpy
 errors=runpy.run_path(str(root/'Tools/CheckBrand.py'))['audit'](root)
 require(not errors, 'client naming or compatibility '+str(errors[:8]))
 print('PASS Puer desktop names, version labels and compatibility identifiers')
 print('PASS release links, read-only workflows, platform matrix, correct guide and build pins')
 
-def verify_tag():
+def verify_mirror_brand(tagged, current, legacy_name):
+    # This mirror adds one exact exception for two historical filenames in
+    # its read-only comparison workflow. No other checker drift is accepted.
+    anchor = b"    if path=='Sources/OnlineUpdate.swift':"
+    extra = ("""    if path=='.github/workflows/win-repack-check.yml':
+        for suffix in ('macOS-arm64.dmg','Windows-x64.exe'):
+            value=value.replace("'{name}-'+tag+'-"+suffix+"'","")
+""").format(name=legacy_name).encode('utf-8')
+    require(tagged.count(anchor)==1 and extra not in tagged and
+            current==tagged.replace(anchor,extra+anchor),
+            'unexpected changes to mirror name validation')
+
+
+def verify_tag(legacy_name):
     def git(*args):
-        return subprocess.check_output(['git',*args],cwd=root,stderr=subprocess.DEVNULL)
+        return subprocess.check_output([git_tool(),*args],cwd=root,stderr=subprocess.DEVNULL)
     try:
         ref='refs/tags/'+version
         head=git('rev-parse','HEAD').decode().strip()
@@ -124,9 +162,39 @@ def verify_tag():
     except (OSError,subprocess.CalledProcessError):
         raise SystemExit('FAIL audit requires a full checkout of main including the release tag') from None
     allowed=set(workflow_names)|{'Tools/VerifyDesktop.py','README.md','Docs/Build.md','Docs/Validation.md'}
+    checker='Tools/CheckBrand.py'
+    if checker in changed:
+        verify_mirror_brand(git('show',ref+':'+checker),git('show','HEAD:'+checker),legacy_name)
+        allowed.add(checker)
     require(not (set(filter(None,changed))-allowed), 'client source differs from Latest tag')
     print('PASS client source and package manifest match release tag')
     return head
+
+def verify_compatibility_release(get, primary, assets, legacy_name, manifest, full):
+    # Historical installers use a repository slug that matches the old package
+    # prefix. Verify its stable numeric identity as well as the exact URLs.
+    mirror=repo.split('/')[0]+'/'+legacy_name.lower()
+    api='https://api.github.com/repos/'+mirror
+    info=json.loads(get(api))
+    require(info['id']==1519529350 and info['full_name']==mirror and info['default_branch']=='main'
+            and not any(info[k] for k in ('private','archived','disabled')), 'old update repository')
+    data=json.loads(get(api+'/releases/latest'))
+    require(not data['draft'] and not data['prerelease'] and data['tag_name']==version
+            and data['name']==primary['name'], 'old update release')
+    mirror_assets={item['name']:item for item in data['assets']}
+    require(len(mirror_assets)==len(data['assets']) and mirror_assets.keys()==assets.keys(),
+            'old update asset inventory')
+    base='https://github.com/'+mirror+'/releases/download/'+version+'/'
+    for name,item in mirror_assets.items():
+        expected=assets[name]
+        require(item['state']=='uploaded' and item['browser_download_url']==base+name
+                and (item['digest'],item['size'])==(expected['digest'],expected['size']),
+                'old update digest, size or URL differs')
+    require(get(base+manifest_name)==manifest and get(base+'SHA256SUMS.txt').splitlines()==full,
+            'old update checksum files')
+    print('PASS legacy update repository, latest release, asset records and both manifests')
+    return api
+
 
 def online(website, audit):
     from urllib.request import Request, build_opener, HTTPRedirectHandler
@@ -144,6 +212,9 @@ def online(website, audit):
     api='https://api.github.com/repos/'+repo
     def get(url, pdf=False):
         target=urlsplit(url)
+        require(target.scheme=='https' and target.netloc in {
+            'api.github.com','github.com','shengbomax.top','puer.shengbomax.top'
+        } and not target.fragment and not any(c in url for c in ('\\','\r','\n','\t')), 'untrusted verification URL')
         limit=6_000_000 if pdf else 2_000_000
         for attempt in range(4):
             try:
@@ -196,9 +267,13 @@ def online(website, audit):
     full=get(downloads+'SHA256SUMS.txt').splitlines()
     require(len(full)==len(regular)+3 and set(full)=={assets[n]['digest'][7:]+'  '+n for n in list(regular)+[compat_win,compat_mac,compat_universal]}, 'compatibility checksum file')
     print('PASS public repository, current release, all assets and compatibility files')
+    legacy_name=compat_win.partition('-')[0]
+    mirror_api=verify_compatibility_release(get,release,assets,legacy_name,manifest,full)
     if audit:
-        require(json.loads(get(api+'/commits/main'))['sha']==verify_tag(), 'audit must use the published main commit')
-        menu=json.loads(get(api+'/actions/workflows?per_page=100'))
+        # The main and compatibility checkouts have different main commits and workflow menus.
+        require(json.loads(get(mirror_api+'/commits/main'))['sha']==verify_tag(legacy_name),
+                'audit must use the published compatibility commit')
+        menu=json.loads(get(mirror_api+'/actions/workflows?per_page=100'))
         active=[w for w in menu['workflows'] if w['state']=='active' and w['path'].startswith('.github/workflows/')]
         require(menu['total_count']==len(menu['workflows']) and len(active)==len(workflow_names) and
                 {w['path']:w['name'] for w in active}==workflow_names,'GitHub Actions has stale or missing entries')
@@ -271,7 +346,7 @@ def online(website, audit):
     print('PASS both sites, installation guides, ten checked controls, backups, displayed digests and scripts')
 
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--published',action='store_true',help='check the public repository and release')
+parser.add_argument('--published',action='store_true',help='check the main and legacy release channels')
 parser.add_argument('--website',action='store_true',help='also check both official sites and all three guides')
 parser.add_argument('--audit',action='store_true',help='check both sites, PDF guides, live Actions menu and tagged client code')
 args=parser.parse_args()

@@ -23,5 +23,9 @@ function fixtures(){
   }finally{s.close()}
   return out
 }
-if(require.main===module)fs.writeFileSync(process.argv[2],JSON.stringify(fixtures()),{flag:'wx'})
+if(require.main===module){
+  if(process.argv.length!==3||process.argv[2]!=='WindowsProjects.json')throw Error('Use the fixed fixture filename')
+  const file=require('node:path').join(__dirname,'..','WindowsProjects.json')
+  fs.writeFileSync(file,JSON.stringify(fixtures()),{flag:'wx',mode:0o600})
+}
 module.exports=fixtures

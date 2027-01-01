@@ -57,6 +57,8 @@ with tempfile.TemporaryDirectory() as folder, patch.object(HTTPAdapter,'send',se
         if exc.code: raise
     out=(Path(folder)/(user+'.csv')).read_text()
     rows=list(csv.DictReader(io.StringIO(out)))
-    assert seen==set(fixtures) and len(rows)==len(seen)
-    assert all((r['exists']=='Claimed')==(fixtures[r['name']]==200) for r in rows)
+    if seen!=set(fixtures) or len(rows)!=len(seen):
+        raise RuntimeError('Offline fixture coverage mismatch')
+    if not all((r['exists']=='Claimed')==(fixtures[r['name']]==200) for r in rows):
+        raise RuntimeError('Offline fixture results mismatch')
 print(out.strip())

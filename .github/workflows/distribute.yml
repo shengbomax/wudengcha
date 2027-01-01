@@ -1,151 +1,67 @@
-name: 普尔查 0.6.6 · 核对并同步旧版升级入口
+name: 普尔查 0.6.6 · 源码、版本与 Windows 各架构
 on:
   workflow_dispatch:
+    inputs:
+      operation:
+        description: 核对公开源码，或在一次性 Windows 桌面安装已发布的三个架构
+        type: choice
+        options: [source, release]
+        default: source
+        required: true
 permissions:
-  contents: write
+  contents: read
 jobs:
-  sync:
-    if: github.repository == 'shengbomax/wudengcha' && github.repository_id == '1519529350' && github.ref == 'refs/heads/release/0.6.6' && github.actor == 'shengbomax' && github.triggering_actor == 'shengbomax'
+  source:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    if: github.repository_id == '1519529350' && github.ref == 'refs/heads/main'
+    timeout-minutes: 12
     steps:
-      - name: 校验主仓已发布的 15 份文件并写入指定草稿
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          PHASE: copy
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: python3 Tools/VerifyDesktop.py
+      - name: 在独立工作区验证公开客户端
+        working-directory: Windows
         run: |
-          python3 -I - <<'PY'
-          # Only public, fixed files. No checkout or execution of the downloaded assets.
-          from concurrent.futures import ThreadPoolExecutor
-          from contextlib import closing
-          from pathlib import Path
-          from urllib.parse import urlsplit, quote
-          import hashlib, http.client, json, os, re, sys, tempfile, time
-          SOURCE, DEST, DEST_ID, DEADLINE = ('shengbomax/puer', 'shengbomax/wudengcha', 1519529350, 1798779722)
-          RELEASES = [{'tag': '0.6.6', 'draft': 505995228, 'commit': 'main', 'files': {'Puer-0.6.6-Linux-arm64.deb': [103620804, 'f6e7855e1c2abac056a8ddeced6ebcf3f90a1b850645b9e67461cb79e8adc98e', 'application/x-debian-package'], 'Puer-0.6.6-Linux-arm64.rpm': [102747097, 'e7515081001145c3f975753a7259504e4905559898357c17243730143d48db97', 'application/x-rpm'], 'Puer-0.6.6-Linux-arm64.tar.xz': [103410160, 'a7e16f04d99a7c6e2a9dcb2405338382d97c71b2dabf5673fa794b8c6a55792a', 'application/x-xz'], 'Puer-0.6.6-Linux-x64.deb': [108622904, '9517d6284a992c28beedcd6c60b3dea4d304a6076e143cdef4bb9268f0a21d72', 'application/x-debian-package'], 'Puer-0.6.6-Linux-x64.rpm': [108032601, 'e6db43e8c89f11e79aa819983691ef0ca196607e7cfcf31212b7b5dcb6448e7f', 'application/x-rpm'], 'Puer-0.6.6-Linux-x64.tar.xz': [108410900, 'b0329ea7d1ffb317bfd8e8a59c02fe6420c43bb19e32e74bb84de0d9efde8055', 'application/x-xz'], 'Puer-0.6.6-macOS-universal.dmg': [105199390, 'f2cc2424f94a605495a352af5f2a575247f957eb02a081ddef64218094fd98e5', 'application/x-apple-diskimage'], 'Puer-0.6.6-macOS-universal2.dmg': [105187529, '0d86ad99b458e0f497a1f5c964e23a7beb7feddf92d63ffddc11fdb399764e6e', 'application/x-apple-diskimage'], 'Puer-0.6.6-SHA256SUMS.txt': [937, '85818663ba5454af1ada4cf2e2faebdc4224f7a373d63ac3bed7e6ea12412c8b', 'text/plain; charset=utf-8'], 'Puer-0.6.6-Windows-arm64.exe': [124516496, '7765254150eca6d4034137a116a6c6d007de4170d3af19b9f692fd7a296daebb', 'application/octet-stream'], 'Puer-0.6.6-Windows-x64.exe': [130777371, '24435cc3afb5a5ecac370967652ef4acdf8943eda12ca2f572783a8466d9a66f', 'application/octet-stream'], 'Puer-0.6.6-Windows-x86.exe': [108938121, '9bfd92fec641921f53a100825381da02ee5061f00ec538629dc353a80d2b36c4', 'application/octet-stream'], 'SHA256SUMS.txt': [1230, 'a8a7707624dde500521d24f7260f7fcead80f45aeac64af7ef98e6985e7f2cc9', 'text/plain; charset=utf-8'], 'Wudengcha-0.6.6-macOS-arm64.dmg': [105203491, '818b8f5f86c259f2926fca693da1456e7c922fe36c8d0714b5a9b4709e930bbf', 'application/x-apple-diskimage'], 'Wudengcha-0.6.6-Windows-x64.exe': [130777371, '24435cc3afb5a5ecac370967652ef4acdf8943eda12ca2f572783a8466d9a66f', 'application/octet-stream']}}]
-          KNOWN = ('release-assets.githubusercontent.com','objects.githubusercontent.com','github-releases.githubusercontent.com')
-
-          def require(ok, what):
-              if not ok:
-                  raise ValueError(what)
-
-          def api(path, file=None, mime=None):
-              require(time.time() < DEADLINE, 'expired')
-              require(path.startswith('/repos/'+DEST+'/releases/'), 'repository')
-              h = {'User-Agent':'Puer-Release-Migration','Accept':'application/vnd.github+json',
-                   'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept-Encoding':'identity'}
-              host = 'api.github.com' if file is None else 'uploads.github.com'
-              with closing(http.client.HTTPSConnection(host, timeout=180)) as remote:
-                  if file is None:
-                      remote.request('GET', path, headers=h)
-                  else:
-                      h.update({'Content-Type':mime,'Content-Length':str(file.stat().st_size)})
-                      with file.open('rb') as stream:
-                          remote.request('POST', path, stream, h)
-                  with remote.getresponse() as response:
-                      require(response.status == (200 if file is None else 201), 'API status ' + str(response.status))
-                      return json.loads(response.read(1_000_000))
-
-          def lookup(r):
-              doc=api('/repos/'+DEST+'/releases/'+str(r['draft']))
-              require(doc['draft'] and not doc['prerelease'] and doc['id']==r['draft']
-                      and doc['tag_name']==r['tag'] and doc['target_commitish']==r['commit'], 'unexpected draft')
-              assets={a['name']:a for a in doc['assets']}
-              require(len(assets)==len(doc['assets']) and assets.keys() <= r['files'].keys(), 'unexpected asset')
-              for filename, a in assets.items():
-                  length, sha, mime=r['files'][filename]
-                  require(a['size']==length and a['digest']=='sha256:'+sha and a['state']=='uploaded'
-                          and re.fullmatch(re.escape('https://github.com/'+DEST+'/releases/download/') +
-                                           '(?:'+re.escape(r['tag'])+'|untagged-[a-f0-9]{20})/' + re.escape(filename),
-                                           a['browser_download_url']),
-                          'mismatched file')
-              return assets
-
-          def fetch(repo, tag, name, meta, output):
-              size, expected, mime = meta
-              require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,135}',name) and re.fullmatch(r'[0-9]+(?:\.[0-9]+){1,2}',tag), 'invalid filename or tag')
-              require(re.fullmatch('[a-f0-9]{64}',expected) and 0<size<250_000_000, 'invalid metadata')
-              url='https://github.com/'+repo+'/releases/download/'+tag+'/'+name
-              for i in range(4):
-                  u=urlsplit(url)
-                  require(u.scheme=='https' and not u.fragment and (u.netloc in KNOWN if i else u.netloc=='github.com'), 'redirect host')
-                  with closing(http.client.HTTPSConnection(u.netloc, timeout=120)) as conn:
-                      conn.request('GET', u.path+('?' + u.query if u.query else ''), headers={
-                          'Accept':'application/octet-stream','Accept-Encoding':'identity','User-Agent':'Puer-Download-Check'})
-                      with conn.getresponse() as response:
-                          if response.status in (301,302,303,307,308):
-                              url=response.getheader('Location')
-                              continue
-                          require(response.status==200, 'file status '+str(response.status))
-                          require(response.getheader('Content-Encoding','identity')=='identity' and
-                                  response.getheader('Content-Length',str(size))==str(size), 'wrong encoding or length')
-                          received=0
-                          digest=hashlib.sha256()
-                          with output.open('wb') as stream:
-                              while True:
-                                  chunk=response.read(1024*1024)
-                                  if not chunk:
-                                      break
-                                  received+=len(chunk)
-                                  require(received<=size, 'too many bytes')
-                                  digest.update(chunk)
-                                  stream.write(chunk)
-                          require(received==size and digest.hexdigest()==expected, 'checksum failure')
-                          return
-              raise ValueError('too many redirects')
-
-          def retry(fn,*args):
-              for n in range(4):
-                  try:
-                      return fn(*args)
-                  except (OSError,http.client.HTTPException,ValueError):
-                      if n==3:
-                          raise
-                      time.sleep(2**(n+1))
-
-          def one(job):
-              r,name,source,destination=job
-              f=r['files'][name]
-              with tempfile.TemporaryDirectory(dir=os.environ['RUNNER_TEMP']) as directory:
-                  path=Path(directory)/name
-                  retry(fetch,source,r['tag'],name,f,path)
-                  if destination:
-                      endpoint='/repos/'+DEST+'/releases/'+str(r['draft'])+'/assets?name='+quote(name,safe='')
-                      for i in range(3):
-                          if name in retry(lookup,r):
-                              break
-                          try:
-                              item=api(endpoint,path,f[2])
-                              require(item['name']==name and item['digest']=='sha256:'+f[1] and item['size']==f[0] and item['state']=='uploaded','upload mismatch')
-                              break
-                          except (OSError,http.client.HTTPException,ValueError):
-                              if i==2:
-                                  raise
-                              time.sleep(4*(i+1))
-              print('PASS',r['tag'],name,f[0],f[1],flush=True)
-              return f[0]
-
-          def main():
-              require(os.environ.get('RUNNER_ENVIRONMENT')=='github-hosted' and os.environ.get('GITHUB_REPOSITORY')==DEST
-                      and os.environ.get('GITHUB_REPOSITORY_ID')==str(DEST_ID) and time.time()<DEADLINE
-                      and os.environ.get('GITHUB_ACTOR')=='shengbomax' and os.environ.get('GITHUB_REF')=='refs/heads/release/0.6.6', 'scope')
-              jobs=[]
-              copying=os.environ['PHASE']=='copy'
-              for r in RELEASES:
-                  found=retry(lookup,r) if copying else {}
-                  jobs.extend((r,n,SOURCE if copying else DEST,copying) for n in r['files'] if n not in found)
-              with ThreadPoolExecutor(3) as pool:
-                  total=sum(pool.map(one,jobs))
-              if copying:
-                  for r in RELEASES:
-                      require(retry(lookup,r).keys()==r['files'].keys(), 'incomplete')
-              print('PASS',os.environ['PHASE'],len(jobs),'files',total,'bytes',flush=True)
-          if __name__=='__main__':
-              try:
-                  main()
-              except Exception as e:
-                  safe=str(e) if type(e) is ValueError and re.fullmatch('[A-Za-z0-9 ]{1,40}',str(e)) else type(e).__name__
-                  print('::error::Release history check failed',safe)
-                  sys.exit(1)
-          PY
+          npm ci --ignore-scripts --no-audit --no-fund
+          node prepare.cjs --fixture-ui
+          node --test ../Tests/Account/*.test.cjs ../Tests/*.test.cjs tests/*.test.cjs
+  windows:
+    needs: source
+    if: inputs.operation == 'release'
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64, ia32]
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-2025' }}
+    env:
+      PUER_ARCH: ${{ matrix.arch }}
+      PUER_VERIFY_UNINSTALL: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: 在云端验证 Windows 安装包和同版清单
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python Tools/FetchDesktop.py
+      - name: 检查机器类型、签名状态、账号隔离和界面
+        working-directory: Windows
+        shell: pwsh
+        env:
+          PUER_FROM_065: custom
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency validation failed' }
+          Get-AuthenticodeSignature dist/*.exe | Select-Object Status
+          ./tests/installed.ps1

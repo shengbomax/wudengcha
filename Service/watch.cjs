@@ -44,7 +44,7 @@ async function github(repo, signal) {
     const result = await fetch('https://api.github.com/repos/'+repo+'/releases?per_page=100',{
       method:'GET', redirect:'error', credentials:'omit', cache:'no-store',
       signal:AbortSignal.any([timer,signal]), headers:{
-        Accept:'application/vnd.github+json','User-Agent':'Puer-Release-Check/0.6.5'
+        Accept:'application/vnd.github+json','User-Agent':'Puer-Release-Check/0.6.6'
       }
     })
     if (!result.ok || !/json/i.test(result.headers.get('content-type')||'')) {

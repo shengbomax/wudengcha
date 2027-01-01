@@ -101,15 +101,15 @@ const ResearchSelf=(()=>{
       show.textContent=reveal?'遮盖网址':'显示域名与路径'
       show.setAttribute('aria-pressed',String(reveal))
       filters.disabled=false
-      out.innerHTML=selected.slice(page*size,page*size+size).map(i=>{
+      PuerMarkup.render(out,selected.slice(page*size,page*size+size).map(i=>{
         const r=rows[i],marks=['待核对','本人确认','已排除']
         const preview=reveal?r.host+r.path:'主页 '+(i+1)+' · 地址已遮盖'
         return '<article class="ownedRow"><div><strong>'+esc(reveal&&r.reportName&&r.site==='报告中的平台'?r.reportName:r.site)+'</strong> <span class="'+(r.conflict?'warn':'muted')+'">'+
           (r.conflict?'记录冲突':esc(r.labels.join(' / ')))+'</span><p>'+esc(preview)+'</p><details><summary>报告中 '+r.records.length+' 条记录</summary>'+
           r.records.map(x=>'<small>第 '+x.at+' 条　'+x.verdict+'</small>').join('')+'</details></div>'+
           '<select aria-label="主页 '+(i+1)+' 核对状态" data-at="'+i+'">'+marks.map(v=>'<option value="'+e(v)+'"'+(r.mark===v?' selected':'')+'>'+v+'</option>').join('')+'</select></article>'
-      }).join('')||'<p>此筛选条件下没有主页。</p>'
-      footer.innerHTML='<button type="button" data-step="-1" '+(page?'':'disabled')+'>上一页</button><small>第 '+(page+1)+' / '+pages+' 页</small><button type="button" data-step="1" '+(page+1<pages?'':'disabled')+'>下一页</button>'
+      }).join('')||'<p>此筛选条件下没有主页。</p>')
+      PuerMarkup.render(footer,'<button type="button" data-step="-1" '+(page?'':'disabled')+'>上一页</button><small>第 '+(page+1)+' / '+pages+' 页</small><button type="button" data-step="1" '+(page+1<pages?'':'disabled')+'>下一页</button>')
     }
     file.onchange=async()=>{
       const files=Array.from(file.files||[])

@@ -15,7 +15,11 @@ function restrictedGuestQuery(raw,member=false) {
   }
   s=s.normalize('NFKC').replace(/[\p{Cc}\p{Cf}]/gu,'').replaceAll('。','.')
   if(/(?:file|tel|ftp|mailto):|%[\da-f]{2}/i.test(s)||!member&&/https?:/i.test(s))return true
-  if(/(?<!\p{Nd})(?:\+?\p{Nd}[\s().·•\-–—‐‑]*){7,}(?!\p{Nd})/u.test(s))return true
+  let digits=0
+  for(const char of s){
+    if(/\p{Nd}/u.test(char)){if(++digits>=7)return true}
+    else if(!/[\s+().·•\-–—‐‑]/u.test(char))digits=0
+  }
   if(/(?<!\p{Nd})(?:\p{Nd}{1,3}\s*\.\s*){3}\p{Nd}{1,3}(?!\p{Nd})/u.test(s))return true
   if(s.includes(':')&&s.split(/[^a-f\d:.]/i).some(part=>isIP(part)))return true
   const intent=s.toLowerCase().replace(/[\s_-]+/g,'')
@@ -73,18 +77,28 @@ function sessionStore(folder,secure,platform=process.platform){
   let ephemeral=null
   const forget=()=>{
     init()
-    fs.writeFileSync(pending,'1',{mode:0o600,flush:true})
+    try{fs.writeFileSync(pending,'1',{flag:'wx',mode:0o600,flush:true})}
+    catch(error){if(error.code!=='EEXIST')throw error}
     fs.rmSync(slot,{force:true})
     fs.rmSync(pending,{force:true})
   }
   function read(){
     if(ephemeral)return ephemeral
     if(fs.existsSync(pending)){forget();return null}
-    if(!fs.existsSync(slot))return null
-    requireStorage()
-    if(fs.lstatSync(slot).size>16384)throw Error('登录状态无效，请退出后重试。')
-    const token=secure.decryptString(fs.readFileSync(slot))
-    return /^[a-f0-9]{64}$/.test(token)?token:null
+    let fd
+    try{fd=fs.openSync(slot,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW||0)|(fs.constants.O_NONBLOCK||0))}
+    catch(error){if(error.code==='ENOENT')return null;throw error}
+    try{
+      requireStorage()
+      const file=fs.fstatSync(fd),link=fs.lstatSync(slot)
+      const invalid=()=>Error('登录状态无效，请退出后重试。')
+      if(!file.isFile()||!link.isFile()||file.dev!==link.dev||file.ino!==link.ino||file.size>16384||file.size===0)throw invalid()
+      const content=Buffer.alloc(file.size+1)
+      const size=fs.readSync(fd,content,0,content.length,0)
+      if(size!==file.size)throw invalid()
+      const token=secure.decryptString(content.subarray(0,size))
+      return /^[a-f0-9]{64}$/.test(token)?token:null
+    }finally{fs.closeSync(fd)}
   }
   function save(token){
     if(!token){ephemeral=null;forget();return}

@@ -113,3 +113,17 @@ test('Typed parsers only accept valid public GitHub and OpenAlex data, partial s
   })
   assert.equal(page.rows.length,1);assert.equal(page.status.filter(s=>!s.ok).length,1)
 })
+
+test('Desktop and research links agree on bounded host names',()=>{
+  const {cleanLink}=require('../../Resources/ResearchCore.js')
+  for(const domain of ['example.org','EXAMPLE.ORG','host-name.example.org','a'.repeat(63)+'.org']){
+    const value='https://'+domain+'/'
+    assert.ok(c.publicUrl(value))
+    assert.ok(cleanLink(value))
+  }
+  for(const domain of ['two..labels.org','-host.example.org','end-.org','a'.repeat(64)+'.org','aa.'.repeat(85)+'org']){
+    const value='https://'+domain+'/'
+    assert.equal(c.publicUrl(value),null)
+    assert.equal(cleanLink(value),'')
+  }
+})

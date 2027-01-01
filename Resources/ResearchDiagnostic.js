@@ -61,13 +61,13 @@ const ResearchDiagnostic=(()=>{
   function open(){
     close()
     const box=document.getElementById('connections')
-    box.innerHTML='<div class="dialogBar"><h2 id="diagTitle">来源状态</h2><button id="diagClose" class="subtle">关闭</button></div>'+
+    PuerMarkup.render(box,'<div class="dialogBar"><h2 id="diagTitle">来源状态</h2><button id="diagClose" class="subtle">关闭</button></div>'+
       '<div class="stack dialogBody"><section class="diagSection"><h3>本次连接</h3>'+
       '<p class="caption">只列本次公开检索的初始请求域名。网页预览、私人来源、AI 和未发出的请求均不计入。每组从本轮开始计时，耗时包含服务端响应时间。</p>'+
       '<div id="diagRows" aria-live="polite"></div></section>'+
       '<p class="caption">查询本人的出口 IP 或电话号段，请返回首页打开「个人隐私查询」。</p>'+
       '<details class="diagSection" id="diagDetails"><summary>运行详情</summary><p class="caption">仅统计普尔查主进程，不含独立网页进程。CPU 以单核 100% 为基准，可超过 100%。收起即停止采样。</p>'+
-      '<p id="diagStats" role="status"></p></details></div>'
+      '<p id="diagStats" role="status"></p></details></div>')
     const q=id=>box.querySelector('#diag'+id)
     const details=q('Details'),stats=q('Stats')
     let sampleID=0,timer=null,readID=0
@@ -78,8 +78,8 @@ const ResearchDiagnostic=(()=>{
         try{
           const {general,academic}=await call('connections')
           if(active!==panel||id!==readID)return
-          q('Rows').innerHTML='<h4>综合检索 · 最近一轮</h4>'+timeline(general)+
-            (academic?.length?'<h4>学术检索 · 当前一轮</h4>'+timeline(academic):'')
+          PuerMarkup.render(q('Rows'),'<h4>综合检索 · 最近一轮</h4>'+timeline(general)+
+            (academic?.length?'<h4>学术检索 · 当前一轮</h4>'+timeline(academic):''))
         }catch{if(active===panel&&id===readID)q('Rows').textContent='暂时无法读取本轮状态。'}
       },
       close(){

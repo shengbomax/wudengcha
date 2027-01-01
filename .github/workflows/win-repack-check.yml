@@ -1,4 +1,4 @@
-name: 普尔查 0.6.5 · 核对旧版更新入口与主仓库
+name: 普尔查 0.6.6 · 核对旧版更新入口与主仓库
 on:
   workflow_dispatch:
 permissions:
@@ -56,7 +56,7 @@ jobs:
               assert records['Puer-'+tag+'-Windows-x64.exe']==records['Wudengcha-'+tag+'-Windows-x64.exe']
               return tag, records
           version, files = release('shengbomax/puer')
-          assert version == '0.6.5'
+          assert version == '0.6.6'
           assert (version,files) == release(os.environ['GITHUB_REPOSITORY'])
           print('PASS',version,len(files),'identical public files, no API redirects')
           PY

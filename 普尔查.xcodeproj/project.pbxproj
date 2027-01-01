@@ -154,6 +154,7 @@
 				<string>425B7A93B074FF141B0C7119</string>
 				<string>D99E864BCDD59A02F25B2E33</string>
 				<string>93AFA35A8920BB998B9F3CCF</string>
+				<string>50A5DCE24126E8966CFCCA64</string>
 			</array>
 			<key>isa</key>
 			<string>PBXSourcesBuildPhase</string>
@@ -180,6 +181,7 @@
 			<string>651ECA092BE81738918D8CDB</string>
 			<key>buildPhases</key>
 			<array>
+				<string>84A6A8F070A26ABBFF2626AD</string>
 				<string>0C2287F8965C2567BE89DA58</string>
 				<string>A03AFC8C3A1E5485E943ECD9</string>
 				<string>AD4834116E6D1604356C9F7E</string>
@@ -385,6 +387,7 @@
 				<string>BFFC7E5A3461C71584843266</string>
 				<string>5CAE6FFE7339392AB9C0D42E</string>
 				<string>C52844E3AE98888E9F35EB0C</string>
+				<string>F8465FF0C640B14E3B64459C</string>
 			</array>
 			<key>isa</key>
 			<string>PBXGroup</string>
@@ -632,6 +635,13 @@
 			<string>Tools</string>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
+		</dict>
+		<key>50A5DCE24126E8966CFCCA64</key>
+		<dict>
+			<key>fileRef</key>
+			<string>F8465FF0C640B14E3B64459C</string>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
 		</dict>
 		<key>5395643E93974B2DA7C8C644</key>
 		<dict>
@@ -1048,6 +1058,47 @@
 			<key>isa</key>
 			<string>PBXBuildFile</string>
 		</dict>
+		<key>84A6A8F070A26ABBFF2626AD</key>
+		<dict>
+			<key>buildActionMask</key>
+			<string>2147483647</string>
+			<key>files</key>
+			<array/>
+			<key>inputPaths</key>
+			<array>
+				<string>$(SRCROOT)/Tools/BuildScripts.py</string>
+				<string>$(SRCROOT)/Resources/ResearchCore.js</string>
+				<string>$(SRCROOT)/Resources/ResearchScholar.js</string>
+				<string>$(SRCROOT)/Resources/ResearchDiagnostic.js</string>
+				<string>$(SRCROOT)/Resources/ResearchPersonal.js</string>
+				<string>$(SRCROOT)/Resources/ResearchWord.js</string>
+				<string>$(SRCROOT)/Resources/ResearchDesk.js</string>
+				<string>$(SRCROOT)/Resources/ResearchCapture.js</string>
+				<string>$(SRCROOT)/Resources/ResearchPhoneData.js</string>
+				<string>$(SRCROOT)/Localization/Localize.js</string>
+				<string>$(SRCROOT)/Localization/Client.pairs</string>
+				<string>$(SRCROOT)/Localization/Account.pairs</string>
+				<string>$(SRCROOT)/Localization/Study.pairs</string>
+			</array>
+			<key>isa</key>
+			<string>PBXShellScriptBuildPhase</string>
+			<key>name</key>
+			<string>Compile packaged workspace scripts</string>
+			<key>outputPaths</key>
+			<array>
+				<string>$(DERIVED_FILE_DIR)/PuerScripts.swift</string>
+			</array>
+			<key>runOnlyForDeploymentPostprocessing</key>
+			<string>0</string>
+			<key>shellPath</key>
+			<string>/bin/sh</string>
+			<key>shellScript</key>
+			<string>set -eu
+/usr/bin/python3 -I "$SCRIPT_INPUT_FILE_0" &gt; "$SCRIPT_OUTPUT_FILE_0"
+</string>
+			<key>showEnvVarsInLog</key>
+			<string>0</string>
+		</dict>
 		<key>85E940C059D8C02ADBAE4D17</key>
 		<dict>
 			<key>isa</key>
@@ -1114,6 +1165,7 @@
 				<string>65AB84090D68AC3C8CC5CC02</string>
 				<string>8053DB4623ECDE303B1DE97C</string>
 				<string>56C936B02D82A7AAD320052D</string>
+				<string>C64A45498D58FF6365D6C430</string>
 				<string>2447E49DB2D9A7176435544D</string>
 				<string>A60F78D09BD62A93340D8855</string>
 				<string>441D18D134ABF064E6A654CB</string>
@@ -1448,6 +1500,7 @@
 				<string>5B269C3CB3C0112102061DB3</string>
 				<string>BAEEFB34FC2B8031466A14CD</string>
 				<string>22D2C4EBD7EC8DF40E37E939</string>
+				<string>FE26B686AD1D138B92757F2C</string>
 				<string>490912DA2F18C9D240553F2D</string>
 				<string>00C5C17C400D807EB9A89039</string>
 				<string>911E5EB16FB826DD7B015557</string>
@@ -1587,6 +1640,17 @@
 			<string>AC033C41090B4EFFB34449E9</string>
 			<key>isa</key>
 			<string>PBXBuildFile</string>
+		</dict>
+		<key>C64A45498D58FF6365D6C430</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.javascript</string>
+			<key>path</key>
+			<string>ResearchMarkup.js</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
 		</dict>
 		<key>C7BBD7E0B2D6AD5FF134B232</key>
 		<dict>
@@ -1930,6 +1994,17 @@
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
+		<key>F8465FF0C640B14E3B64459C</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>PuerScripts.swift</string>
+			<key>sourceTree</key>
+			<string>DERIVED_FILE_DIR</string>
+		</dict>
 		<key>F8C70E4123C9AE82C42562CC</key>
 		<dict>
 			<key>buildConfigurations</key>
@@ -1968,6 +2043,13 @@
 		<dict>
 			<key>fileRef</key>
 			<string>3F12A8EA78AE4CB9B0D0C18E</string>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+		</dict>
+		<key>FE26B686AD1D138B92757F2C</key>
+		<dict>
+			<key>fileRef</key>
+			<string>C64A45498D58FF6365D6C430</string>
 			<key>isa</key>
 			<string>PBXBuildFile</string>
 		</dict>

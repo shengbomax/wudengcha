@@ -4,21 +4,27 @@ import os,shutil,stat,subprocess as sp,platform,json,hashlib,sys
 from tempfile import TemporaryDirectory
 root=Path(__file__).resolve().parent
 os.chdir(root)
+# The package build runs only on disposable Linux runners with system tools.
+os.environ['PATH']='/usr/bin:/bin'
+def require(condition,message):
+ if not condition:raise RuntimeError(message)
 version=json.loads((root/'package.json').read_text())['version']
-assert version=='0.6.5' and platform.system()=='Linux'
+require(version=='0.6.6' and platform.system()=='Linux','Unexpected package version or operating system')
 target={'x86_64':('x64','amd64','x86_64',62),'aarch64':('arm64','arm64','aarch64',183)}
 arch,debarch,rpmarch,machine=target[platform.machine()]
-assert os.environ['PUER_ARCH']==arch
+require(os.environ['PUER_ARCH']==arch,'Incompatible target architecture')
 dist=root/'dist'
 base=dist/f'Puer-{version}-Linux-{arch}'
 unpacked,=[f for f in dist.glob('linux*unpacked') if f.is_dir()]
 exe=unpacked/'puer'
-assert exe.is_file() and (unpacked/'resources/app.asar').is_file()
+require(exe.is_file() and (unpacked/'resources/app.asar').is_file(),'Missing Electron payload')
 with exe.open('rb') as f:header=f.read(20)
-assert header[:6]==b'\x7fELF\x02\x01' and int.from_bytes(header[18:20],'little')==machine
-assert not any(p.is_symlink() or p.name.startswith('.env') for p in unpacked.rglob('*'))
-def run(*cmd,cwd=root):
- sp.run([str(v) for v in cmd],cwd=cwd,check=True)
+require(header[:6]==b'\x7fELF\x02\x01' and int.from_bytes(header[18:20],'little')==machine,'Unexpected ELF header')
+require(not any(p.is_symlink() or p.name.startswith('.env') for p in unpacked.rglob('*')),'Unexpected link or local environment file')
+def run(tool,*args,cwd=root):
+ require(tool in ('/usr/bin/tar','/usr/bin/desktop-file-validate','/usr/bin/convert',
+                  '/usr/bin/rpmbuild','/usr/bin/dpkg-deb'),'Unexpected packaging program')
+ sp.run([tool,*(str(v) for v in args)],cwd=cwd,check=True)
 def put(where,content,mode=0o644):
  where.parent.mkdir(parents=True,exist_ok=True)
  where.write_text(content);where.chmod(mode)
@@ -32,8 +38,8 @@ def snapshot(path):
  return {p.relative_to(path).as_posix():digest(p) for p in path.rglob('*') if p.is_file() and p.name!='puer-format'}
 src=snapshot(unpacked)
 def compare(where,kind):
- assert snapshot(where)==src and (where/'resources/puer-format').read_text().strip()==kind
- assert os.access(where/'puer',os.X_OK)
+ require(snapshot(where)==src and (where/'resources/puer-format').read_text().strip()==kind,'Repacked payload mismatch')
+ require(os.access(where/'puer',os.X_OK),'Missing execute permission')
  print('PASS payload and format',kind,arch,len(src),flush=True)
 with TemporaryDirectory(prefix='puer-linux-') as td:
  tmp=Path(td);stage=tmp/'tree';app=stage/'opt/puer'
@@ -45,9 +51,9 @@ with TemporaryDirectory(prefix='puer-linux-') as td:
   if (app/name).exists():(app/name).chmod(0o755)
  marker=app/'resources/puer-format'
  put(marker,'tar.xz\n')
- run('tar','--sort=name','--owner=0','--group=0','--numeric-owner','-cJf',bundle('tar.xz'),'-C',stage/'opt','puer')
+ run('/usr/bin/tar','--sort=name','--owner=0','--group=0','--numeric-owner','-cJf',bundle('tar.xz'),'-C',stage/'opt','puer')
  extract=tmp/'portable';extract.mkdir()
- run('tar','-xJf',bundle('tar.xz'),'-C',extract)
+ run('/usr/bin/tar','-xJf',bundle('tar.xz'),'-C',extract)
  compare(extract/'puer','tar.xz')
  desktop=stage/'usr/share/applications/top.shengbomax.puer.desktop'
  put(desktop,"""[Desktop Entry]
@@ -64,10 +70,10 @@ Terminal=false
 Categories=Office;Education;
 StartupWMClass=普尔查
 """)
- run('desktop-file-validate',desktop)
+ run('/usr/bin/desktop-file-validate',desktop)
  icon=stage/'usr/share/icons/hicolor/512x512/apps/top.shengbomax.puer.png'
  icon.parent.mkdir(parents=True,exist_ok=True)
- run('convert',root/'assets/Detective.png','-resize','512x512',icon)
+ run('/usr/bin/convert',root/'assets/Detective.png','-resize','512x512',icon)
  # The sandbox helper is root-owned only when installed by the system package manager.
  # Never fall back to --no-sandbox. Portable packages require working user namespaces.
  (app/'chrome-sandbox').chmod(0o4755)
@@ -96,17 +102,17 @@ cp -a "{stage}/." "%{{buildroot}}/"
 /usr/share/applications/top.shengbomax.puer.desktop
 /usr/share/icons/hicolor/512x512/apps/top.shengbomax.puer.png
 """)
- run('rpmbuild','-bb','--define','_topdir '+str(rpmdir),spec)
+ run('/usr/bin/rpmbuild','-bb','--define','_topdir '+str(rpmdir),spec)
  rpm,=(rpmdir/'RPMS').rglob('*.rpm')
- assert sp.check_output(['rpm','-qp','--queryformat','%{ARCH}',rpm]).decode()==rpmarch
+ require(sp.check_output(['/usr/bin/rpm','-qp','--queryformat','%{ARCH}',rpm]).decode()==rpmarch,'Incorrect RPM architecture')
  shutil.copyfile(rpm,bundle('rpm'))
  rpmunpack=tmp/'rpm';rpmunpack.mkdir()
- with sp.Popen(['rpm2cpio',bundle('rpm')],stdout=sp.PIPE) as proc:
-  sp.run(['cpio','-idm','--quiet','--no-absolute-filenames'],cwd=rpmunpack,stdin=proc.stdout,check=True)
-  assert proc.wait()==0
+ with sp.Popen(['/usr/bin/rpm2cpio',bundle('rpm')],stdout=sp.PIPE) as proc:
+  sp.run(['/usr/bin/cpio','-idm','--quiet','--no-absolute-filenames'],cwd=rpmunpack,stdin=proc.stdout,check=True)
+  require(proc.wait()==0,'RPM extraction failed')
  compare(rpmunpack/'opt/puer','rpm')
- perms=sp.check_output(['rpm','-qplv',bundle('rpm')]).decode().splitlines()
- assert any(l.startswith('-rwsr-xr-x') and l.endswith('/opt/puer/chrome-sandbox') for l in perms)
+ perms=sp.check_output(['/usr/bin/rpm','-qplv',bundle('rpm')]).decode().splitlines()
+ require(any(l.startswith('-rwsr-xr-x') and l.endswith('/opt/puer/chrome-sandbox') for l in perms),'Invalid sandbox owner or mode')
  put(marker,'deb\n')
  put(stage/'DEBIAN/control',f"""Package: puer-desktop
 Version: {version}
@@ -121,8 +127,8 @@ Recommends: gnome-keyring | kwalletmanager
 Description: Puer public research desktop
  Search public sources, verify citations and export local reports.
 """)
- run('dpkg-deb','--root-owner-group','-Zxz','-z3','--build',stage,bundle('deb'))
- run('dpkg-deb','-x',bundle('deb'),tmp/'deb')
+ run('/usr/bin/dpkg-deb','--root-owner-group','-Zxz','-z3','--build',stage,bundle('deb'))
+ run('/usr/bin/dpkg-deb','-x',bundle('deb'),tmp/'deb')
  compare(tmp/'deb/opt/puer','deb')
- assert sp.check_output(['dpkg-deb','--field',bundle('deb'),'Architecture']).decode().strip()==debarch
+ require(sp.check_output(['/usr/bin/dpkg-deb','--field',bundle('deb'),'Architecture']).decode().strip()==debarch,'Incorrect DEB architecture')
  print('PASS Linux packages',arch,flush=True)

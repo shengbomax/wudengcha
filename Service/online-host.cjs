@@ -4,10 +4,11 @@
 const {createCloud}=require('./cloud.cjs')
 const readline=require('node:readline')
 async function main(){
-  if(process.stdin.isTTY||process.stdout.isTTY||!process.argv[2])return
+  if(process.stdin.isTTY||process.stdout.isTTY||process.argv.length!==2)return
   process.umask(0o077)
-  const directory=process.argv[2]
-  require('node:fs').mkdirSync(directory,{recursive:true,mode:0o700})
+  const directory=process.cwd()
+  const dir=require('node:fs').lstatSync(directory)
+  if(!dir.isDirectory()||dir.uid!==process.getuid()||require('node:path').basename(directory)!=='Service')return
   const config=require('./public.json')
   let app,delta,initial
   const vault={

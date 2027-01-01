@@ -17,7 +17,8 @@ function benchmark(core){
   return evaluated
 }
 if(require.main===module){
-  const data=benchmark(require(process.argv[2]||'../core.cjs'))
+  if(process.argv.length!==2)throw Error('Benchmark accepts no external modules')
+  const data=benchmark(require('../core.cjs'))
   console.log(JSON.stringify(data))
 }
 module.exports=benchmark
